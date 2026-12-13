@@ -11,11 +11,11 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#5b6b36">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="canonical" href="https://YOUR-SITE.netlify.app/">
-<meta property="og:url" content="https://YOUR-SITE.netlify.app/">
-<meta property="og:image" content="https://YOUR-SITE.netlify.app/og-image.png">
+<link rel="canonical" href="https://pawfocus.netlify.app/">
+<meta property="og:url" content="https://pawfocus.netlify.app/">
+<meta property="og:image" content="https://pawfocus.netlify.app/og-image.png">
 <meta property="og:image:alt" content="Paw Focus: a puppy-themed study timer and habit tracker in earth tones">
-<meta name="twitter:image" content="https://YOUR-SITE.netlify.app/og-image.png">
+<meta name="twitter:image" content="https://pawfocus.netlify.app/og-image.png">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
 --bg:#e8e0cc;--card:#f4eedd;--ink:#3a2c20;--mute:#5c4b3a;--btnt:#f6efdc;--moss:#5b6b36;--sage:#9aa77a;--clay:#b86f45;--umber:#6e4a2c;--sand:#d8c9a6;--flip:#3a2c20;--flipt:#f1e6cc}
@@ -179,7 +179,10 @@ var today=ds(new Date()),uid=function(){return Math.random().toString(36).slice(
 function toast(m){var t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display="none"},4500)}
 function ok(id,msg){var e=$(id),v=e.value.trim();e.setCustomValidity(v?"":msg);if(!v){e.reportValidity();return null}return v}
 document.addEventListener("input",function(e){if(e.target.setCustomValidity)e.target.setCustomValidity("")});
-function beep(){try{var a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.frequency.value=660;o.connect(a.destination);o.start();setTimeout(function(){o.stop()},350)}catch(e){}}
+/* one shared audio context, unlocked on the first tap so later beeps are not blocked by autoplay rules */
+var AC=null;function audio(){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume()}catch(e){}return AC}
+document.addEventListener("pointerdown",audio,{once:true});document.addEventListener("keydown",audio,{once:true});
+function beep(){try{var a=audio(),o=a.createOscillator();o.frequency.value=660;o.connect(a.destination);o.start();o.stop(a.currentTime+.35)}catch(e){}}
 
 /* XP and levels */
 var TITLES=[["Pup Scout","🐾"],["Bone Collector","🦴"],["Ball Chaser","🎾"],["Good Boy Badge","🏅"],["Trail Sniffer","🌲"],["Fetch Champion","🏆"],["Pack Leader","🐺"],["Mountain Hound","⛰️"],["Golden Retriever","🌟"],["Legendary Dog","👑"]];
@@ -206,7 +209,7 @@ var mode="study",rem=STUDY,endAt=0,tick=null,started=false;
 function paint(){var m=Math.floor(rem/60),s=rem%60,t=String(m).padStart(2,"0")+String(s).padStart(2,"0");
 ["m1","m2","s1","s2"].forEach(function(id,i){var e=$(id);if(e.textContent!==t[i]){e.textContent=t[i];e.classList.remove("flip");void e.offsetWidth;e.classList.add("flip")}});
 $("modeLbl").textContent=mode==="study"?"Study · 20 min":"Break · 10 min";
-$("dog").innerHTML=mode==="study"?WORK:REST;
+var art=mode==="study"?WORK:REST;if(paint.art!==art){$("dog").innerHTML=art;paint.art=art}
 $("bStart").disabled=!!tick;$("bPause").disabled=!tick;
 document.title=(tick?String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")+" · ":"")+curTitle}
 function run(){if(tick)return;endAt=Date.now()+rem*1000;tick=setInterval(function(){var r=Math.max(0,Math.round((endAt-Date.now())/1000));if(r!==rem){rem=r;paint()}if(r<=0)done()},250);paint()}
@@ -216,7 +219,7 @@ function todaySessions(){return S.sessions.filter(function(s){return s.d===today
 $("startSession").onclick=function(){started=true;$("startHero").style.display="none";$("timerWrap").style.display="block";paint();run()};
 $("bStart").onclick=run;$("bPause").onclick=pause;
 $("bReset").onclick=function(){pause();rem=mode==="study"?STUDY:BREAK;paint()};
-$("dog").innerHTML=WORK;
+$("dog").innerHTML=WORK;paint.art=WORK;
 
 /* focus tasks */
 function renderTasks(){var n=todaySessions()+1,list=S.tasks.filter(function(t){return !t.arch});
@@ -251,11 +254,12 @@ if(id){var t=S.items.find(function(x){return x.id===id});t.done=e.target.checked
 if(del){S.items=S.items.filter(function(x){return x.id!==del});save();renderCal();checkLevel()}};
 $("note").oninput=function(){S.notes[sel]=$("note").value;if(!S.notes[sel])delete S.notes[sel];save()};
 setInterval(function(){var n=new Date(),d=ds(n),t=String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0");
+if(d!==today){var was=today;today=d;if(sel===was)sel=d;var on=document.querySelector(".view.on");if(on){if(on.id==="focus")renderTasks();if(on.id==="calendar")renderCal()}}
 S.items.forEach(function(x){if(x.type==="reminder"&&!x.fired&&x.date===d&&x.time&&x.time<=t){x.fired=1;save();beep();toast("Reminder: "+x.text)}})},20000);
 
 /* summary */
 function weekDates(){var n=new Date(),dow=(n.getDay()+6)%7,o=[];for(var i=0;i<7;i++){var d=new Date(n);d.setDate(n.getDate()-dow+i);o.push(d)}return o}
-function renderSummary(){var x=totalXP(),l=levelOf(x),lo=need(l),hi=need(l+1),r=TITLES[Math.min(l-1,TITLES.length-1)];
+function renderSummary(){var x=totalXP(),l=levelOf(x),lo=need(l),hi=need(l+1),r=l<2?["New Pup","🐶"]:TITLES[Math.min(l-2,TITLES.length-1)];
 $("lvLbl").textContent=r[1]+" Level "+l+" · "+r[0];$("xpLbl").textContent=x+" XP · "+(hi-x)+" to next level";$("xpBar").style.width=Math.round((x-lo)/(hi-lo)*100)+"%";
 var all=S.tasks.concat(S.items.filter(function(i){return i.type==="task"})),dn=all.filter(function(t){return t.done}).length,mins=S.sessions.reduce(function(a,s){return a+s.m},0);
 $("stats").innerHTML=[["Sessions",S.sessions.length],["Focus minutes",mins],["Tasks done",dn],["Habit checks",Object.keys(S.hlog).length]].map(function(a){return"<div><b>"+a[1]+"</b>"+a[0]+"</div>"}).join("");
