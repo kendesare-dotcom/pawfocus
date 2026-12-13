@@ -13,8 +13,12 @@ Your data stays in the visitor’s browser (local storage).
 2. In Netlify choose Add new site, then Import an existing project, and pick the repo.
 3. Leave the build command empty and set the publish directory to `.` (a dot). Deploy.
 
-## Site address
-The live address `https://pawfocus.netlify.app` is set in `index.html` (canonical and social preview tags), `robots.txt` and `sitemap.xml`. If you add a custom domain, update it in those three files.
+## After the first deploy
+Replace the placeholder address with your real one, in `index.html`, `robots.txt` and `sitemap.xml`:
+
+    grep -rl YOUR-SITE . --include=*.html --include=*.xml --include=*.txt | xargs sed -i 's#https://YOUR-SITE.netlify.app#https://YOUR-REAL-ADDRESS#g'
+
+Then deploy again. Until you do, the social preview image and sitemap point to a placeholder.
 
 ## Files
 `index.html` the app, `404.html` custom not-found page (Netlify serves it automatically), `_headers` security headers, `robots.txt`, `sitemap.xml`, `favicon.svg`, `og-image.png`.

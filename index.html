@@ -11,6 +11,11 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#5b6b36">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Paw Focus">
 <link rel="canonical" href="https://pawfocus.netlify.app/">
 <meta property="og:url" content="https://pawfocus.netlify.app/">
 <meta property="og:image" content="https://pawfocus.netlify.app/og-image.png">
@@ -110,7 +115,7 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--moss)}
 <body>
 <div class="wrap">
 <header><h1>Paw Focus</h1>
-<nav aria-label="Pages"><button data-v="focus">Focus</button><button data-v="calendar">Calendar</button><button data-v="summary">Summary</button></nav></header>
+<nav aria-label="Pages"><button data-v="focus">Focus</button><button data-v="calendar">Calendar</button><button data-v="summary">Summary</button></nav><button class="btn ghost" id="installBtn" type="button">⬇ Get the app</button></header>
 
 <main>
 <section id="focus" class="view">
@@ -297,6 +302,18 @@ $("habForm").onsubmit=function(e){e.preventDefault();var v=ok("habTxt","Enter a 
 try{if(!localStorage.getItem("pawfocus-ok"))$("consent").style.display="flex"}catch(e){$("consent").style.display="flex"}
 $("consentOk").onclick=function(){$("consent").style.display="none";try{localStorage.setItem("pawfocus-ok","1")}catch(e){}};
 paint();show(location.hash.slice(1)||"focus");
+
+/* install as an app */
+var deferredInstall=null;
+function isStandalone(){return !!(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true}
+if(isStandalone())$("installBtn").style.display="none";
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferredInstall=e});
+window.addEventListener("appinstalled",function(){deferredInstall=null;$("installBtn").style.display="none";toast("Paw Focus is installed. Open it from your home screen or app list.")});
+$("installBtn").onclick=function(){
+if(deferredInstall){var p=deferredInstall;deferredInstall=null;p.prompt();if(p.userChoice)p.userChoice.then(function(c){if(c.outcome!=="accepted")toast("No problem. You can install it any time from this button.")});return}
+var ua=navigator.userAgent||"";
+if(/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1))toast("On iPhone or iPad: tap the Share button, then Add to Home Screen.");
+else toast("Open your browser menu and choose Install app (or Add to Home screen).")};
+if("serviceWorker" in navigator)window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})});
 </script>
-</body>
 </html>
