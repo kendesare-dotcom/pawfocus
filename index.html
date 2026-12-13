@@ -119,13 +119,16 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--moss)}
 <symbol id="paw" viewBox="0 0 60 60"><ellipse cx="30" cy="40" rx="14" ry="11"/><ellipse cx="10" cy="26" rx="6" ry="8"/><ellipse cx="23" cy="14" rx="6" ry="8"/><ellipse cx="37" cy="14" rx="6" ry="8"/><ellipse cx="50" cy="26" rx="6" ry="8"/></symbol>
 <use href="#paw" x="14" y="150" width="70" height="70"/><use href="#paw" x="310" y="30" width="60" height="60"/><use href="#paw" x="300" y="170" width="80" height="80"/></svg>
 <div id="dog"></div>
-<div id="startHero" class="hero"><h2>Ready to study?</h2><p class="mute">20 minutes of focus, then a 10 minute break.</p><button class="btn" id="startSession">Start study session</button></div>
+<div id="startHero" class="hero"><h2>Ready to study?</h2><p class="mute" id="heroTxt">20 minutes of focus, then a 10 minute break.</p><button class="btn" id="startSession">Start study session</button></div>
 <div id="timerWrap">
 <span class="mode" id="modeLbl">Study</span>
 <div class="clock" aria-live="off"><div class="d" id="m1">2</div><div class="d" id="m2">0</div><span class="colon">:</span><div class="d" id="s1">0</div><div class="d" id="s2">0</div></div>
 <div class="row ctrl"><button class="btn" id="bStart">Start</button><button class="btn alt" id="bPause">Pause</button><button class="btn ghost" id="bReset">Reset</button></div>
 </div>
 </div>
+<div class="card" id="timerCfg"><h2>Timer settings</h2><p class="mute">Choose how long you focus and rest. Saved in this browser.</p>
+<form class="row" id="cfgForm" style="margin-top:10px"><label>Focus (minutes) <input type="number" id="cfgF" min="1" max="180" step="1" inputmode="numeric" style="width:84px"></label><label>Rest (minutes) <input type="number" id="cfgR" min="1" max="60" step="1" inputmode="numeric" style="width:84px"></label><button class="btn ghost" id="cfgSave">Save</button><button class="btn ghost" type="button" id="cfgDef">Reset to 20 / 10</button></form>
+<p class="mute" id="cfgMsg" role="status" style="margin-top:8px"></p></div>
 <div class="card"><h2 id="clTitle">Session checklist</h2><p class="mute" id="clSub"></p>
 <form class="row" id="taskForm"><input class="grow" id="taskTxt" maxlength="80" placeholder="What will you finish this session?" required aria-label="Task"><select id="taskDiff" aria-label="Difficulty"><option value="easy">Easy (10 XP)</option><option value="medium">Medium (25 XP)</option><option value="hard">Hard (50 XP)</option></select><button class="btn ghost">Add task</button></form>
 <ul class="tl" id="taskList"></ul></div>
@@ -169,8 +172,11 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--moss)}
 
 <script>
 var KEY="pawfocus-v1",XP={easy:10,medium:25,hard:50},STUDY=1200,BREAK=600;
-var S={tasks:[],items:[],notes:{},sessions:[],habits:[{id:"h1",n:"Exercise"},{id:"h2",n:"Reading"},{id:"h3",n:"Meditation"},{id:"h4",n:"Drink water"}],hlog:{},lv:1};
+var S={tasks:[],items:[],notes:{},sessions:[],habits:[{id:"h1",n:"Exercise"},{id:"h2",n:"Reading"},{id:"h3",n:"Meditation"},{id:"h4",n:"Drink water"}],hlog:{},lv:1,cfg:{f:20,r:10}};
 try{var raw=localStorage.getItem(KEY);if(raw)S=Object.assign(S,JSON.parse(raw))}catch(e){}
+function clampMin(v,lo,hi,d){v=Math.round(Number(v));return isFinite(v)&&v>=lo&&v<=hi?v:d}
+S.cfg={f:clampMin(S.cfg&&S.cfg.f,1,180,20),r:clampMin(S.cfg&&S.cfg.r,1,60,10)};
+STUDY=S.cfg.f*60;BREAK=S.cfg.r*60;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function $(i){return document.getElementById(i)}
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
@@ -179,10 +185,7 @@ var today=ds(new Date()),uid=function(){return Math.random().toString(36).slice(
 function toast(m){var t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display="none"},4500)}
 function ok(id,msg){var e=$(id),v=e.value.trim();e.setCustomValidity(v?"":msg);if(!v){e.reportValidity();return null}return v}
 document.addEventListener("input",function(e){if(e.target.setCustomValidity)e.target.setCustomValidity("")});
-/* one shared audio context, unlocked on the first tap so later beeps are not blocked by autoplay rules */
-var AC=null;function audio(){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume()}catch(e){}return AC}
-document.addEventListener("pointerdown",audio,{once:true});document.addEventListener("keydown",audio,{once:true});
-function beep(){try{var a=audio(),o=a.createOscillator();o.frequency.value=660;o.connect(a.destination);o.start();o.stop(a.currentTime+.35)}catch(e){}}
+function beep(){try{var a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.frequency.value=660;o.connect(a.destination);o.start();setTimeout(function(){o.stop()},350)}catch(e){}}
 
 /* XP and levels */
 var TITLES=[["Pup Scout","🐾"],["Bone Collector","🦴"],["Ball Chaser","🎾"],["Good Boy Badge","🏅"],["Trail Sniffer","🌲"],["Fetch Champion","🏆"],["Pack Leader","🐺"],["Mountain Hound","⛰️"],["Golden Retriever","🌟"],["Legendary Dog","👑"]];
@@ -208,18 +211,28 @@ window.addEventListener("hashchange",function(){show(location.hash.slice(1))});
 var mode="study",rem=STUDY,endAt=0,tick=null,started=false;
 function paint(){var m=Math.floor(rem/60),s=rem%60,t=String(m).padStart(2,"0")+String(s).padStart(2,"0");
 ["m1","m2","s1","s2"].forEach(function(id,i){var e=$(id);if(e.textContent!==t[i]){e.textContent=t[i];e.classList.remove("flip");void e.offsetWidth;e.classList.add("flip")}});
-$("modeLbl").textContent=mode==="study"?"Study · 20 min":"Break · 10 min";
-var art=mode==="study"?WORK:REST;if(paint.art!==art){$("dog").innerHTML=art;paint.art=art}
-$("bStart").disabled=!!tick;$("bPause").disabled=!tick;
+$("modeLbl").textContent=mode==="study"?"Study · "+S.cfg.f+" min":"Break · "+S.cfg.r+" min";
+$("dog").innerHTML=mode==="study"?WORK:REST;
+$("bStart").disabled=!!tick;$("bPause").disabled=!tick;if($("cfgF")){$("cfgF").disabled=!!tick;$("cfgR").disabled=!!tick;$("cfgSave").disabled=!!tick;$("cfgDef").disabled=!!tick;if(tick)$("cfgMsg").textContent="Pause the timer to change these."}
 document.title=(tick?String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")+" · ":"")+curTitle}
 function run(){if(tick)return;endAt=Date.now()+rem*1000;tick=setInterval(function(){var r=Math.max(0,Math.round((endAt-Date.now())/1000));if(r!==rem){rem=r;paint()}if(r<=0)done()},250);paint()}
 function pause(){clearInterval(tick);tick=null;paint()}
-function done(){pause();beep();if(mode==="study"){S.sessions.push({d:today,m:20});S.tasks.forEach(function(t){if(t.done&&!t.arch){t.arch=1;t.ses=todaySessions()}});save();mode="break";rem=BREAK;toast("Session complete! +20 XP. Time for a 10 minute break.");checkLevel();renderTasks()}else{mode="study";rem=STUDY;toast("Break over. Ready for the next session?")}paint()}
+function done(){pause();beep();if(mode==="study"){S.sessions.push({d:today,m:S.cfg.f});S.tasks.forEach(function(t){if(t.done&&!t.arch){t.arch=1;t.ses=todaySessions()}});save();mode="break";rem=BREAK;toast("Session complete! +"+S.cfg.f+" XP. Time for a "+S.cfg.r+" minute break.");checkLevel();renderTasks()}else{mode="study";rem=STUDY;toast("Break over. Ready for the next session?")}paint()}
 function todaySessions(){return S.sessions.filter(function(s){return s.d===today}).length}
 $("startSession").onclick=function(){started=true;$("startHero").style.display="none";$("timerWrap").style.display="block";paint();run()};
 $("bStart").onclick=run;$("bPause").onclick=pause;
 $("bReset").onclick=function(){pause();rem=mode==="study"?STUDY:BREAK;paint()};
-$("dog").innerHTML=WORK;paint.art=WORK;
+$("dog").innerHTML=WORK;
+
+/* timer settings */
+function cfgUI(){$("cfgF").value=S.cfg.f;$("cfgR").value=S.cfg.r;$("heroTxt").textContent=S.cfg.f+" minutes of focus, then a "+S.cfg.r+" minute break.";var off=!!tick;$("cfgF").disabled=off;$("cfgR").disabled=off;$("cfgSave").disabled=off;$("cfgDef").disabled=off;$("cfgMsg").textContent=off?"Pause the timer to change these.":""}
+function applyCfg(f,r){S.cfg={f:f,r:r};STUDY=f*60;BREAK=r*60;rem=mode==="study"?STUDY:BREAK;save();paint();cfgUI()}
+$("cfgForm").onsubmit=function(e){e.preventDefault();var f=Number($("cfgF").value),r=Number($("cfgR").value);
+if(!(Number.isInteger(f)&&f>=1&&f<=180)){$("cfgF").setCustomValidity("Enter a whole number from 1 to 180.");$("cfgF").reportValidity();return}
+if(!(Number.isInteger(r)&&r>=1&&r<=60)){$("cfgR").setCustomValidity("Enter a whole number from 1 to 60.");$("cfgR").reportValidity();return}
+applyCfg(f,r);$("cfgMsg").textContent="Saved: "+f+" min focus, "+r+" min rest. The timer was reset to the new length."};
+$("cfgDef").onclick=function(){applyCfg(20,10);$("cfgMsg").textContent="Back to 20 min focus and 10 min rest."};
+cfgUI();rem=mode==="study"?STUDY:BREAK;paint();
 
 /* focus tasks */
 function renderTasks(){var n=todaySessions()+1,list=S.tasks.filter(function(t){return !t.arch});
@@ -254,12 +267,11 @@ if(id){var t=S.items.find(function(x){return x.id===id});t.done=e.target.checked
 if(del){S.items=S.items.filter(function(x){return x.id!==del});save();renderCal();checkLevel()}};
 $("note").oninput=function(){S.notes[sel]=$("note").value;if(!S.notes[sel])delete S.notes[sel];save()};
 setInterval(function(){var n=new Date(),d=ds(n),t=String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0");
-if(d!==today){var was=today;today=d;if(sel===was)sel=d;var on=document.querySelector(".view.on");if(on){if(on.id==="focus")renderTasks();if(on.id==="calendar")renderCal()}}
 S.items.forEach(function(x){if(x.type==="reminder"&&!x.fired&&x.date===d&&x.time&&x.time<=t){x.fired=1;save();beep();toast("Reminder: "+x.text)}})},20000);
 
 /* summary */
 function weekDates(){var n=new Date(),dow=(n.getDay()+6)%7,o=[];for(var i=0;i<7;i++){var d=new Date(n);d.setDate(n.getDate()-dow+i);o.push(d)}return o}
-function renderSummary(){var x=totalXP(),l=levelOf(x),lo=need(l),hi=need(l+1),r=l<2?["New Pup","🐶"]:TITLES[Math.min(l-2,TITLES.length-1)];
+function renderSummary(){var x=totalXP(),l=levelOf(x),lo=need(l),hi=need(l+1),r=TITLES[Math.min(l-1,TITLES.length-1)];
 $("lvLbl").textContent=r[1]+" Level "+l+" · "+r[0];$("xpLbl").textContent=x+" XP · "+(hi-x)+" to next level";$("xpBar").style.width=Math.round((x-lo)/(hi-lo)*100)+"%";
 var all=S.tasks.concat(S.items.filter(function(i){return i.type==="task"})),dn=all.filter(function(t){return t.done}).length,mins=S.sessions.reduce(function(a,s){return a+s.m},0);
 $("stats").innerHTML=[["Sessions",S.sessions.length],["Focus minutes",mins],["Tasks done",dn],["Habit checks",Object.keys(S.hlog).length]].map(function(a){return"<div><b>"+a[1]+"</b>"+a[0]+"</div>"}).join("");
