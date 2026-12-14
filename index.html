@@ -110,12 +110,14 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--moss)}
 .hg td,.hg th{padding:6px;text-align:center}.hg td:first-child{text-align:left}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--umber);color:var(--btnt);padding:12px 20px;border-radius:14px;max-width:90vw;z-index:9;display:none;text-align:center}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.sf{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.sf label{display:flex;flex-direction:column;gap:4px;font-size:.85rem}.sf .w{grid-column:1/-1}
+#subTbl{width:100%;border-collapse:collapse}#subTbl td,#subTbl th{padding:8px 6px;border-bottom:1px dashed var(--sand);text-align:left;vertical-align:top}.od{color:var(--clay);font-weight:700}.lg{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:.85rem}.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header><h1>Paw Focus</h1>
-<nav aria-label="Pages"><button data-v="focus">Focus</button><button data-v="calendar">Calendar</button><button data-v="summary">Summary</button></nav><button class="btn ghost" id="installBtn" type="button">⬇ Get the app</button></header>
+<nav aria-label="Pages"><button data-v="focus">Focus</button><button data-v="tracker">Tracker</button><button data-v="calendar">Calendar</button><button data-v="summary">Summary</button></nav><button class="btn ghost" id="installBtn" type="button">⬇ Get the app</button></header>
 
 <main>
 <section id="focus" class="view">
@@ -134,9 +136,25 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--moss)}
 <div class="card" id="timerCfg"><h2>Timer settings</h2><p class="mute">Choose how long you focus and rest. Saved in this browser.</p>
 <form class="row" id="cfgForm" style="margin-top:10px"><label>Focus (minutes) <input type="number" id="cfgF" min="1" max="180" step="1" inputmode="numeric" style="width:84px"></label><label>Rest (minutes) <input type="number" id="cfgR" min="1" max="60" step="1" inputmode="numeric" style="width:84px"></label><button class="btn ghost" id="cfgSave">Save</button><button class="btn ghost" type="button" id="cfgDef">Reset to 20 / 10</button></form>
 <p class="mute" id="cfgMsg" role="status" style="margin-top:8px"></p></div>
-<div class="card"><h2 id="clTitle">Session checklist</h2><p class="mute" id="clSub"></p>
+<div class="card"><div class="row"><h2 style="margin:0">Subject:</h2><input class="grow" id="subjName" maxlength="40" list="subjList" placeholder="Tap to name what you are studying" aria-label="Subject"><datalist id="subjList"></datalist></div><p class="mute" id="clSub" style="margin-top:6px"></p>
 <form class="row" id="taskForm"><input class="grow" id="taskTxt" maxlength="80" placeholder="What will you finish this session?" required aria-label="Task"><select id="taskDiff" aria-label="Difficulty"><option value="easy">Easy (10 XP)</option><option value="medium">Medium (25 XP)</option><option value="hard">Hard (50 XP)</option></select><button class="btn ghost">Add task</button></form>
-<ul class="tl" id="taskList"></ul></div>
+<ul class="tl" id="taskList"></ul>
+<h3 style="margin-top:16px">Done ✅ <span class="mute" id="doneCt"></span></h3><ul class="tl" id="doneList"></ul></div>
+</section>
+
+<section id="tracker" class="view">
+<div class="card"><div class="row" style="justify-content:space-between"><h2>Study tracker</h2><span class="mute" id="trkSub"></span></div><div class="bar" style="margin-top:10px"><div id="trkBar"></div></div></div>
+<div class="two"><div class="card"><h3>Progress</h3><div id="trkPie"></div></div><div class="card"><h3>Priority list</h3><p class="mute">Pending work, closest due date first.</p><ul class="tl" id="prio"></ul></div></div>
+<div class="card"><h3 id="subFormT">Add a subject</h3>
+<form class="sf" id="subForm" novalidate style="margin-top:10px">
+<label class="w">Subject name<input id="subName" maxlength="60" placeholder="e.g. Biology midterm" aria-label="Subject name"></label>
+<label>Type<select id="subType"><option value="exam">Exam</option><option value="assignment">Assignment</option></select></label>
+<label>Difficulty<select id="subDiff"><option value="easy">Easy (10 XP)</option><option value="medium">Medium (25 XP)</option><option value="hard">Hard (50 XP)</option></select></label>
+<label>Status<select id="subSt"><option value="progress">In progress</option><option value="completed">Completed</option><option value="incomplete">Incomplete</option></select></label>
+<label>Due date<input type="date" id="subDue"></label>
+<label class="w">Description<textarea id="subDesc" rows="2" maxlength="200" placeholder="Chapters, requirements, notes"></textarea></label>
+<div class="row w"><button class="btn" id="subSave">Add subject</button><button class="btn ghost" type="button" id="subCancel" style="display:none">Cancel</button></div></form></div>
+<div class="card"><h3>All subjects</h3><div style="overflow-x:auto"><table id="subTbl"></table></div></div>
 </section>
 
 <section id="calendar" class="view">
@@ -177,7 +195,7 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--moss)}
 
 <script>
 var KEY="pawfocus-v1",XP={easy:10,medium:25,hard:50},STUDY=1200,BREAK=600;
-var S={tasks:[],items:[],notes:{},sessions:[],habits:[{id:"h1",n:"Exercise"},{id:"h2",n:"Reading"},{id:"h3",n:"Meditation"},{id:"h4",n:"Drink water"}],hlog:{},lv:1,cfg:{f:20,r:10}};
+var S={tasks:[],items:[],notes:{},sessions:[],habits:[{id:"h1",n:"Exercise"},{id:"h2",n:"Reading"},{id:"h3",n:"Meditation"},{id:"h4",n:"Drink water"}],hlog:{},lv:1,cfg:{f:20,r:10},subs:[],subject:"",page:"focus",tm:null};
 try{var raw=localStorage.getItem(KEY);if(raw)S=Object.assign(S,JSON.parse(raw))}catch(e){}
 function clampMin(v,lo,hi,d){v=Math.round(Number(v));return isFinite(v)&&v>=lo&&v<=hi?v:d}
 S.cfg={f:clampMin(S.cfg&&S.cfg.f,1,180,20),r:clampMin(S.cfg&&S.cfg.r,1,60,10)};
@@ -195,7 +213,7 @@ function beep(){try{var a=new(window.AudioContext||window.webkitAudioContext)(),
 /* XP and levels */
 var TITLES=[["Pup Scout","🐾"],["Bone Collector","🦴"],["Ball Chaser","🎾"],["Good Boy Badge","🏅"],["Trail Sniffer","🌲"],["Fetch Champion","🏆"],["Pack Leader","🐺"],["Mountain Hound","⛰️"],["Golden Retriever","🌟"],["Legendary Dog","👑"]];
 function totalXP(){var x=0;S.tasks.concat(S.items).forEach(function(t){if(t.type!=="reminder"&&t.done)x+=XP[t.d||"easy"]});
-S.sessions.forEach(function(s){x+=s.m});x+=Object.keys(S.hlog).length*10;return x}
+S.sessions.forEach(function(s){x+=s.m});S.subs.forEach(function(t){if(t.st==="completed")x+=XP[t.d]});x+=Object.keys(S.hlog).length*10;return x}
 function levelOf(x){return Math.floor((1+Math.sqrt(1+4*x/50))/2)}
 function need(l){return 50*l*(l-1)}
 function checkLevel(){var l=levelOf(totalXP());if(l>S.lv){var r=TITLES[Math.min(l-2,TITLES.length-1)];toast("Level "+l+"! You unlocked "+r[1]+" "+r[0]);S.lv=l;save()}else if(l<S.lv){S.lv=l;save()}}
@@ -205,24 +223,25 @@ var WORK='<svg class="dog" viewBox="0 0 200 160" role="img" aria-label="Puppy wo
 var REST='<svg class="dog" viewBox="0 0 200 160" role="img" aria-label="Puppy resting"><text class="z" x="128" y="62">z</text><text class="z" x="128" y="62">z</text><text class="z" x="128" y="62">Z</text><ellipse cx="100" cy="146" rx="78" ry="6" fill="#6e4a2c" opacity=".25"/><g class="br"><ellipse cx="100" cy="116" rx="64" ry="30" fill="#c99a62"/><path d="M158 118q22 2 16-22" fill="none" stroke="#b8864f" stroke-width="10" stroke-linecap="round"/></g><circle cx="62" cy="112" r="24" fill="#c99a62"/><ellipse cx="48" cy="100" rx="9" ry="16" fill="#6e4a2c" transform="rotate(30 48 100)"/><path d="M52 112q5 5 10 0M68 112q5 5 10 0" fill="none" stroke="#3a2c20" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="56" cy="122" rx="6" ry="4.5" fill="#3a2c20"/><ellipse cx="78" cy="134" rx="16" ry="7" fill="#b8864f"/></svg>';
 
 /* router */
-var TT={focus:"Focus timer",calendar:"Calendar",summary:"Summary",privacy:"Privacy policy",terms:"Terms and conditions",notfound:"Page not found"},curTitle="Paw Focus";
+var TT={focus:"Focus timer",tracker:"Study tracker",calendar:"Calendar",summary:"Summary",privacy:"Privacy policy",terms:"Terms and conditions",notfound:"Page not found"},curTitle="Paw Focus";
 function show(v){if(v==="")v="focus";if(!TT[v])v="notfound";curTitle=TT[v]+" · Paw Focus";document.title=curTitle;window.scrollTo(0,0);document.querySelectorAll(".view").forEach(function(e){e.classList.toggle("on",e.id===v)});
 document.querySelectorAll("nav button").forEach(function(b){if(b.dataset.v===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
-if(v==="summary")renderSummary();if(v==="calendar")renderCal();if(v==="focus")renderTasks()}
+if({focus:1,tracker:1,calendar:1,summary:1}[v]&&S.page!==v){S.page=v;save()}if(v==="tracker")renderTracker();if(v==="summary")renderSummary();if(v==="calendar")renderCal();if(v==="focus")renderTasks()}
 document.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){location.hash=b.dataset.v}});
 window.addEventListener("hashchange",function(){show(location.hash.slice(1))});
 
 /* timer */
 var mode="study",rem=STUDY,endAt=0,tick=null,started=false;
-function paint(){var m=Math.floor(rem/60),s=rem%60,t=String(m).padStart(2,"0")+String(s).padStart(2,"0");
+function saveTm(){S.tm={mode:mode,rem:rem,end:tick?endAt:0,started:started};save()}
+function paint(){if(!tick)saveTm();var m=Math.floor(rem/60),s=rem%60,t=String(m).padStart(2,"0")+String(s).padStart(2,"0");
 ["m1","m2","s1","s2"].forEach(function(id,i){var e=$(id);if(e.textContent!==t[i]){e.textContent=t[i];e.classList.remove("flip");void e.offsetWidth;e.classList.add("flip")}});
-$("modeLbl").textContent=mode==="study"?"Study · "+S.cfg.f+" min":"Break · "+S.cfg.r+" min";
+$("modeLbl").textContent=mode==="study"?"Study · "+(S.subject?S.subject+" · ":"")+S.cfg.f+" min":"Break · "+S.cfg.r+" min";
 $("dog").innerHTML=mode==="study"?WORK:REST;
 $("bStart").disabled=!!tick;$("bPause").disabled=!tick;if($("cfgF")){$("cfgF").disabled=!!tick;$("cfgR").disabled=!!tick;$("cfgSave").disabled=!!tick;$("cfgDef").disabled=!!tick;if(tick)$("cfgMsg").textContent="Pause the timer to change these."}
 document.title=(tick?String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")+" · ":"")+curTitle}
-function run(){if(tick)return;endAt=Date.now()+rem*1000;tick=setInterval(function(){var r=Math.max(0,Math.round((endAt-Date.now())/1000));if(r!==rem){rem=r;paint()}if(r<=0)done()},250);paint()}
+function run(){if(tick)return;endAt=Date.now()+rem*1000;tick=setInterval(function(){var r=Math.max(0,Math.round((endAt-Date.now())/1000));if(r!==rem){rem=r;paint()}if(r<=0)done()},250);paint();saveTm()}
 function pause(){clearInterval(tick);tick=null;paint()}
-function done(){pause();beep();if(mode==="study"){S.sessions.push({d:today,m:S.cfg.f});S.tasks.forEach(function(t){if(t.done&&!t.arch){t.arch=1;t.ses=todaySessions()}});save();mode="break";rem=BREAK;toast("Session complete! +"+S.cfg.f+" XP. Time for a "+S.cfg.r+" minute break.");checkLevel();renderTasks()}else{mode="study";rem=STUDY;toast("Break over. Ready for the next session?")}paint()}
+function done(){pause();beep();if(mode==="study"){S.sessions.push({d:today,m:S.cfg.f,s:S.subject||""});save();mode="break";rem=BREAK;toast("Session complete! +"+S.cfg.f+" XP. Time for a "+S.cfg.r+" minute break.");checkLevel();renderTasks()}else{mode="study";rem=STUDY;toast("Break over. Ready for the next session?")}paint()}
 function todaySessions(){return S.sessions.filter(function(s){return s.d===today}).length}
 $("startSession").onclick=function(){started=true;$("startHero").style.display="none";$("timerWrap").style.display="block";paint();run()};
 $("bStart").onclick=run;$("bPause").onclick=pause;
@@ -237,18 +256,55 @@ if(!(Number.isInteger(f)&&f>=1&&f<=180)){$("cfgF").setCustomValidity("Enter a wh
 if(!(Number.isInteger(r)&&r>=1&&r<=60)){$("cfgR").setCustomValidity("Enter a whole number from 1 to 60.");$("cfgR").reportValidity();return}
 applyCfg(f,r);$("cfgMsg").textContent="Saved: "+f+" min focus, "+r+" min rest. The timer was reset to the new length."};
 $("cfgDef").onclick=function(){applyCfg(20,10);$("cfgMsg").textContent="Back to 20 min focus and 10 min rest."};
-cfgUI();rem=mode==="study"?STUDY:BREAK;paint();
+function restoreTm(){var t=S.tm;if(!t)return;mode=t.mode==="break"?"break":"study";var full=mode==="study"?STUDY:BREAK;rem=clampMin(t.rem,0,full,full);
+if(t.started){started=true;$("startHero").style.display="none";$("timerWrap").style.display="block"}
+if(t.end&&t.started){if(t.end<=Date.now()){rem=0;done();return}rem=Math.min(full,Math.ceil((t.end-Date.now())/1000));run()}}
+cfgUI();rem=mode==="study"?STUDY:BREAK;restoreTm();paint();
+
+/* tracker helpers */
+var SL={progress:"In progress",completed:"Completed",incomplete:"Incomplete"};
+function cap(t){return t.charAt(0).toUpperCase()+t.slice(1)}
+function byDue(a,b){return(a.due||"9999").localeCompare(b.due||"9999")}
+function dleft(k){var n=Math.round((new Date(k+"T00:00")-new Date(ds(new Date())+"T00:00"))/864e5);return n<0?"overdue "+(-n)+"d":n===0?"due today":n===1?"due tomorrow":"due in "+n+" days"}
+function setSt(x,st){x.st=st;x.cd=st==="completed"?(x.cd||ds(new Date())):null}
 
 /* focus tasks */
-function renderTasks(){var n=todaySessions()+1,list=S.tasks.filter(function(t){return !t.arch});
-$("clTitle").textContent="Session "+n+" checklist";
-var prev=S.tasks.filter(function(t){return t.arch&&t.ad===today}).length;
-$("clSub").textContent=todaySessions()+" session"+(todaySessions()===1?"":"s")+" finished today. Check tasks off to earn XP.";
-$("taskList").innerHTML=list.length?list.map(function(t){return'<li class="'+(t.done?"done":"")+'"><input type="checkbox" data-id="'+t.id+'" '+(t.done?"checked":"")+' aria-label="Done"><span class="t">'+esc(t.text)+'</span><span class="tag">'+t.d+" · "+XP[t.d]+' XP</span><button class="x" data-del="'+t.id+'" aria-label="Delete task">✕</button></li>'}).join(""):'<li class="mute">No tasks yet. Add one above to plan this session.</li>'}
+function allTasks(){var a=S.tasks.map(function(t){return{id:t.id,k:"t",text:t.text,d:t.d,done:t.done,dd:t.dd}});S.subs.forEach(function(x){a.push({id:x.id,k:"s",text:x.n,d:x.d,done:x.st==="completed",dd:x.cd,ty:x.ty,due:x.due})});return a}
+function trow(t){var tag=(t.ty?cap(t.ty)+" · ":"")+(!t.done&&t.due?dleft(t.due)+" · ":"")+t.d+" · "+XP[t.d]+" XP";
+return'<li class="'+(t.done?"done":"")+'"><input type="checkbox" data-id="'+t.id+'" data-k="'+t.k+'" '+(t.done?"checked":"")+' aria-label="Done"><span class="t">'+esc(t.text)+'</span><span class="tag'+(!t.done&&t.due&&t.due<ds(new Date())?" od":"")+'">'+esc(tag)+'</span>'+(t.k==="t"?'<button class="x" data-del="'+t.id+'" aria-label="Delete task">✕</button>':"")+"</li>"}
+function renderTasks(){var a=allTasks(),p=a.filter(function(t){return !t.done}).sort(byDue),d=a.filter(function(t){return t.done}).sort(function(x,y){return(y.dd||"").localeCompare(x.dd||"")});
+$("clSub").textContent=(S.subject?"Studying "+S.subject+". ":"")+todaySessions()+" session"+(todaySessions()===1?"":"s")+" finished today. Check tasks off to earn XP.";
+$("subjList").innerHTML=S.subs.map(function(x){return'<option value="'+esc(x.n)+'">'}).join("");
+$("taskList").innerHTML=p.length?p.map(trow).join(""):'<li class="mute">Nothing to do. Add a task above or a subject in the Tracker.</li>';
+$("doneCt").textContent="("+d.length+")";
+$("doneList").innerHTML=d.length?d.slice(0,20).map(trow).join(""):'<li class="mute">Finished tasks move here and are remembered.</li>'}
 $("taskForm").onsubmit=function(e){e.preventDefault();var v=ok("taskTxt","Enter a task before adding it.");if(!v)return;S.tasks.push({id:uid(),text:v,d:$("taskDiff").value,done:0,dd:null});$("taskTxt").value="";save();renderTasks()};
-$("taskList").onclick=function(e){var id=e.target.dataset.id,del=e.target.dataset.del;
-if(id){var t=S.tasks.find(function(x){return x.id===id});t.done=e.target.checked?1:0;t.dd=t.done?ds(new Date()):null;save();renderTasks();checkLevel()}
-if(del){S.tasks=S.tasks.filter(function(x){return x.id!==del});save();renderTasks();checkLevel()}};
+function onTask(e){var id=e.target.dataset.id,k=e.target.dataset.k,del=e.target.dataset.del;
+if(id){if(k==="s"){setSt(S.subs.find(function(x){return x.id===id}),e.target.checked?"completed":"progress")}else{var t=S.tasks.find(function(x){return x.id===id});t.done=e.target.checked?1:0;t.dd=t.done?ds(new Date()):null}save();renderTasks();checkLevel();if(e.target.checked)toast("Nice work! Moved to Done.")}
+if(del){S.tasks=S.tasks.filter(function(x){return x.id!==del});save();renderTasks();checkLevel()}}
+$("taskList").onclick=onTask;$("doneList").onclick=onTask;
+$("subjName").value=S.subject||"";$("subjName").oninput=function(){S.subject=this.value.trim().slice(0,40);save();paint();renderTasks()};
+
+/* tracker */
+var editId=null;
+function renderTracker(){var A=S.subs,n=A.length,c=A.filter(function(x){return x.st==="completed"}).length,ip=A.filter(function(x){return x.st==="progress"}).length,ic=n-c-ip,pc=n?Math.round(c/n*100):0;
+$("trkSub").textContent=n?c+" of "+n+" completed ("+pc+"%)":"No subjects yet";$("trkBar").style.width=pc+"%";
+var off=0,cols=[[c,"var(--moss)","Completed"],[ip,"var(--umber)","In progress"],[ic,"var(--clay)","Incomplete"]],rings="";
+cols.forEach(function(q){var p=n?q[0]/n*100:0;if(p>0)rings+='<circle cx="21" cy="21" r="15.9155" fill="none" stroke="'+q[1]+'" stroke-width="9" stroke-dasharray="'+p+" "+(100-p)+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 21 21)"/>';off+=p});
+var pend=function(t){return A.filter(function(x){return x.ty===t&&x.st!=="completed"}).length};
+$("trkPie").innerHTML=n?'<svg viewBox="0 0 42 42" width="190" style="display:block;margin:0 auto" role="img" aria-label="'+pc+' percent of subjects completed"><circle cx="21" cy="21" r="15.9155" fill="none" stroke="var(--sand)" stroke-width="9"/>'+rings+'<text x="21" y="23.5" font-size="7" text-anchor="middle" fill="var(--ink)" font-weight="700">'+pc+'%</text></svg><div class="lg" style="margin-top:8px">'+cols.map(function(q){return'<span><i style="background:'+q[1]+'"></i>'+q[2]+" "+q[0]+"</span>"}).join("")+'</div><p class="mute" style="text-align:center;margin-top:8px">Pending: '+pend("exam")+" exam"+(pend("exam")===1?"":"s")+" · "+pend("assignment")+" assignment"+(pend("assignment")===1?"":"s")+"</p>":'<p class="mute">Add a subject below to see your progress.</p>';
+var P=A.filter(function(x){return x.st!=="completed"}).sort(byDue).slice(0,8);
+$("prio").innerHTML=P.length?P.map(function(x){return'<li><span class="t">'+esc(x.n)+'</span><span class="tag'+(x.due&&x.due<ds(new Date())?" od":"")+'">'+cap(x.ty)+" · "+(x.due?dleft(x.due):"no due date")+"</span></li>"}).join(""):'<li class="mute">'+(n?"All caught up. Great work!":"Nothing pending.")+"</li>";
+$("subTbl").innerHTML=n?"<tr><th>Subject</th><th>Type</th><th>Level</th><th>Status</th><th>Due</th><th></th></tr>"+A.slice().sort(byDue).map(function(x){return'<tr><td><b>'+esc(x.n)+"</b>"+(x.desc?'<br><span class="mute">'+esc(x.desc)+"</span>":"")+"</td><td>"+cap(x.ty)+"</td><td>"+x.d+"<br>"+XP[x.d]+' XP</td><td><select data-sid="'+x.id+'" aria-label="Status">'+Object.keys(SL).map(function(k){return'<option value="'+k+'"'+(k===x.st?" selected":"")+">"+SL[k]+"</option>"}).join("")+"</select></td><td>"+(x.due||"-")+'</td><td><button class="x" data-edit="'+x.id+'" aria-label="Edit">✎</button><button class="x" data-sdel="'+x.id+'" aria-label="Delete">✕</button></td></tr>'}).join(""):""}
+function subReset(){editId=null;$("subForm").reset();$("subSave").textContent="Add subject";$("subCancel").style.display="none";$("subFormT").textContent="Add a subject"}
+$("subForm").onsubmit=function(e){e.preventDefault();var v=ok("subName","Enter a subject name.");if(!v)return;var o=editId&&S.subs.find(function(x){return x.id===editId});
+var r={id:o?o.id:uid(),n:v,ty:$("subType").value,desc:$("subDesc").value.trim(),d:$("subDiff").value,st:o?o.st:"progress",due:$("subDue").value||"",cd:o?o.cd:null};setSt(r,$("subSt").value);
+if(o)S.subs[S.subs.indexOf(o)]=r;else S.subs.push(r);save();subReset();renderTracker();checkLevel();toast(o?"Subject updated.":"Subject added. It now shows on your Focus page.")};
+$("subCancel").onclick=subReset;
+$("subTbl").onchange=function(e){var id=e.target.dataset.sid;if(!id)return;setSt(S.subs.find(function(x){return x.id===id}),e.target.value);save();renderTracker();checkLevel();if(e.target.value==="completed")toast("Completed! It moved to Done on your Focus page.")};
+$("subTbl").onclick=function(e){var ed=e.target.dataset.edit,dl=e.target.dataset.sdel;
+if(ed){var x=S.subs.find(function(q){return q.id===ed});editId=ed;$("subName").value=x.n;$("subType").value=x.ty;$("subDiff").value=x.d;$("subSt").value=x.st;$("subDue").value=x.due||"";$("subDesc").value=x.desc||"";$("subSave").textContent="Save changes";$("subCancel").style.display="";$("subFormT").textContent="Edit subject";$("subName").focus()}
+if(dl&&confirm("Delete this subject?")){S.subs=S.subs.filter(function(q){return q.id!==dl});save();renderTracker();checkLevel()}};
 
 /* calendar */
 var vy=new Date().getFullYear(),vm=new Date().getMonth(),sel=today;
@@ -257,12 +313,13 @@ $("monLbl").textContent=first.toLocaleString("en",{month:"long",year:"numeric"})
 ["Su","Mo","Tu","We","Th","Fr","Sa"].forEach(function(d){h+="<b>"+d+"</b>"});
 for(var i=0;i<first.getDay();i++)h+='<button class="blank" tabindex="-1" aria-hidden="true"></button>';
 for(var d=1;d<=days;d++){var k=vy+"-"+String(vm+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
-var dot=S.items.some(function(x){return x.date===k})||S.notes[k];
+var dot=S.items.some(function(x){return x.date===k})||S.subs.some(function(x){return x.due===k})||S.notes[k];
 h+='<button data-k="'+k+'" class="'+(k===sel?"sel ":"")+(k===today?"today":"")+'">'+d+(dot?"<i></i>":"")+"</button>"}
 $("cal").innerHTML=h;renderDay()}
 function renderDay(){$("dayLbl").textContent=new Date(sel+"T00:00").toLocaleDateString("en",{weekday:"long",month:"long",day:"numeric"});
 var L=S.items.filter(function(x){return x.date===sel}).sort(function(a,b){return(a.time||"99").localeCompare(b.time||"99")});
 $("itemList").innerHTML=L.length?L.map(function(x){return'<li class="'+(x.done?"done":"")+'">'+(x.type==="task"?'<input type="checkbox" data-id="'+x.id+'" '+(x.done?"checked":"")+' aria-label="Done">':"<span>🔔</span>")+'<span class="t">'+esc(x.text)+'</span><span class="tag">'+(x.time||x.type)+(x.type==="task"?" · "+XP[x.d]+" XP":"")+'</span><button class="x" data-del="'+x.id+'" aria-label="Delete">✕</button></li>'}).join(""):'<li class="mute">Nothing scheduled. Add a task or reminder above.</li>';
+var T=S.subs.filter(function(x){return x.due===sel});if(T.length){if(!L.length)$("itemList").innerHTML="";$("itemList").insertAdjacentHTML("afterbegin",T.map(function(x){return'<li class="'+(x.st==="completed"?"done":"")+'"><span>📚</span><span class="t">'+esc(x.n)+'</span><span class="tag">'+cap(x.ty)+" due</span></li>"}).join(""))}
 $("note").value=S.notes[sel]||""}
 $("cal").onclick=function(e){var k=e.target.closest("button");if(k&&k.dataset.k){sel=k.dataset.k;renderCal()}};
 $("prevM").onclick=function(){vm--;if(vm<0){vm=11;vy--}renderCal()};$("nextM").onclick=function(){vm++;if(vm>11){vm=0;vy++}renderCal()};
@@ -278,7 +335,7 @@ S.items.forEach(function(x){if(x.type==="reminder"&&!x.fired&&x.date===d&&x.time
 function weekDates(){var n=new Date(),dow=(n.getDay()+6)%7,o=[];for(var i=0;i<7;i++){var d=new Date(n);d.setDate(n.getDate()-dow+i);o.push(d)}return o}
 function renderSummary(){var x=totalXP(),l=levelOf(x),lo=need(l),hi=need(l+1),r=TITLES[Math.min(l-1,TITLES.length-1)];
 $("lvLbl").textContent=r[1]+" Level "+l+" · "+r[0];$("xpLbl").textContent=x+" XP · "+(hi-x)+" to next level";$("xpBar").style.width=Math.round((x-lo)/(hi-lo)*100)+"%";
-var all=S.tasks.concat(S.items.filter(function(i){return i.type==="task"})),dn=all.filter(function(t){return t.done}).length,mins=S.sessions.reduce(function(a,s){return a+s.m},0);
+var all=S.tasks.concat(S.items.filter(function(i){return i.type==="task"}),S.subs.map(function(x){return{done:x.st==="completed"?1:0,dd:x.cd}})),dn=all.filter(function(t){return t.done}).length,mins=S.sessions.reduce(function(a,s){return a+s.m},0);
 $("stats").innerHTML=[["Sessions",S.sessions.length],["Focus minutes",mins],["Tasks done",dn],["Habit checks",Object.keys(S.hlog).length]].map(function(a){return"<div><b>"+a[1]+"</b>"+a[0]+"</div>"}).join("");
 /* line */
 var days=[];for(var i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);days.push(d)}
@@ -301,7 +358,8 @@ $("habForm").onsubmit=function(e){e.preventDefault();var v=ok("habTxt","Enter a 
 
 try{if(!localStorage.getItem("pawfocus-ok"))$("consent").style.display="flex"}catch(e){$("consent").style.display="flex"}
 $("consentOk").onclick=function(){$("consent").style.display="none";try{localStorage.setItem("pawfocus-ok","1")}catch(e){}};
-paint();show(location.hash.slice(1)||"focus");
+paint();show(location.hash.slice(1)||S.page||"focus");
+(function(){var p=S.subs.filter(function(x){return x.st!=="completed"}).sort(byDue);if(S.sessions.length||S.subs.length)toast("Welcome back! Level "+levelOf(totalXP())+" · "+p.length+" pending"+(p[0]&&p[0].due?" · next: "+p[0].n+" ("+dleft(p[0].due)+")":""))})();
 
 /* install as an app */
 var deferredInstall=null;
