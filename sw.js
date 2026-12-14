@@ -1,5 +1,5 @@
 /* Paw Focus service worker: lets the app work offline once installed. */
-var CACHE="pawfocus-v3";
+var CACHE="pawfocus-v4";
 var SHELL=["/","/index.html","/favicon.svg","/manifest.webmanifest","/icon-192.png","/icon-512.png","/icon-maskable-512.png","/apple-touch-icon.png"];
 self.addEventListener("install",function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(SHELL)}).then(function(){return self.skipWaiting()}));
