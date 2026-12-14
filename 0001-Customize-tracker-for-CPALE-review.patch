@@ -1,0 +1,311 @@
+From 34dbb76e16f06e7654b3c998771ab2022d5bfe7c Mon Sep 17 00:00:00 2001
+From: Paw Focus <pawfocus@example.com>
+Date: Mon, 14 Dec 2026 16:36:36 +0000
+Subject: [PATCH] Customize tracker for CPALE review
+
+- CPALE subjects (FAR, AFAR, MAS, AUD, TAX, RFBT) with progress per subject
+- Subjects, Mock exams and Weekly plan tabs; exam date and target score
+- Study database: one folder per subject, editable multi-line cells, no length limits, Add row
+- Types: Drill, Self study, Online lecture (with editable emojis)
+- Calendar: task/reminder/class colors, short descriptions in day boxes, Face to face or Online
+- Remove starter topics; one-time clear of the database
+---
+ index.html | 165 ++++++++++++++++++++++++++++++++++-------------------
+ sw.js      |   2 +-
+ 2 files changed, 108 insertions(+), 59 deletions(-)
+
+diff --git a/index.html b/index.html
+index b5886f5..2568c0e 100644
+--- a/index.html
++++ b/index.html
+@@ -113,12 +113,17 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--moss)}
+ .sf{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.sf label{display:flex;flex-direction:column;gap:4px;font-size:.85rem}.sf .w{grid-column:1/-1}
+ #subTbl{width:100%;border-collapse:collapse}#subTbl td,#subTbl th{padding:8px 6px;border-bottom:1px dashed var(--sand);text-align:left;vertical-align:top}.od{color:var(--clay);font-weight:700}.lg{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:.85rem}.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px}
+ .tabs{display:flex;gap:6px;background:var(--sand);padding:5px;border-radius:14px;margin-bottom:16px;flex-wrap:wrap}.tabs button{flex:1;border:0;background:none;padding:11px 14px;border-radius:10px;cursor:pointer;color:var(--ink);font-weight:700}.tabs button[aria-current=true]{background:var(--moss);color:var(--btnt)}
+-.gw{overflow:auto;max-height:68vh;border:2px solid var(--sand);border-radius:12px}.gt{border-collapse:separate;border-spacing:0;min-width:1100px;width:100%;font-size:.9rem}.gt th{position:sticky;top:0;z-index:1;background:var(--umber);color:var(--btnt);padding:9px 8px;text-align:left;white-space:nowrap;cursor:pointer;user-select:none}
++.gw{overflow:auto;max-height:68vh;border:2px solid var(--sand);border-radius:12px}.gt{border-collapse:separate;border-spacing:0;min-width:1400px;width:100%;font-size:.9rem}.gt th{position:sticky;top:0;z-index:1;background:var(--umber);color:var(--btnt);padding:9px 8px;text-align:left;white-space:nowrap;cursor:pointer;user-select:none}
+ .gt td{padding:0;border-bottom:1px solid var(--sand);border-right:1px solid var(--sand)}.gt tr:nth-child(even) td{background:var(--bg)}.gt td input:not([type=checkbox]),.gt td select{width:100%;border:0;border-radius:0;background:transparent;padding:9px 8px;min-height:40px}.gt td input:focus,.gt td select:focus{outline:2px solid var(--moss);outline-offset:-2px;background:var(--card)}
+ .gt tr.dn td input:not([type=checkbox]){text-decoration:line-through;color:var(--mute)}.gt tr.ov td:first-child{box-shadow:inset 4px 0 var(--clay)}.gt .ck{text-align:center;padding:0 8px}.gt td.dl{text-align:center;font-weight:700}
+ .pr-high,.st-incomplete{background:var(--clay)!important;color:var(--btnt)}.pr-medium,.st-progress{background:var(--umber)!important;color:var(--btnt)}.pr-low,.st-completed{background:var(--moss)!important;color:var(--btnt)}.chip{display:block;padding:9px 8px;font-weight:700}
+ .gtb{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.hb{display:grid;grid-template-columns:120px 1fr 48px;gap:8px;align-items:center;margin:10px 0}.vb{display:flex;gap:22px;align-items:flex-end;justify-content:center;height:140px}.vb>div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:.85rem}.vb i{display:block;width:56px;border-radius:8px 8px 0 0;text-align:center;font-style:normal;font-weight:700;color:var(--btnt);padding-top:3px}
+ .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.chips span{background:var(--sand);border-radius:999px;padding:4px 6px 4px 12px}.chips button{border:0;background:none;cursor:pointer;color:var(--ink)}
++.c-task{background:#a9c8f0;color:#14202e}.c-reminder{background:#f2b5cf;color:#2e1420}.c-class{background:#f1d77a;color:#2e2610}
++.cal button{aspect-ratio:auto;min-height:74px;display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:4px 3px;text-align:left;overflow:hidden}.cal button.blank{min-height:0}.cal button em{font-style:normal;font-size:.8rem;padding-left:2px}.cal button .ch{display:block;font-size:.62rem;line-height:1.3;padding:1px 4px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cal button i{top:6px;right:6px;bottom:auto;left:auto;transform:none}
++.tl li.k-task{border-left:6px solid #7fb0ea;padding-left:8px}.tl li.k-reminder{border-left:6px solid #e88fb5;padding-left:8px}.tl li.k-class{border-left:6px solid #e3c04a;padding-left:8px}
++.gt td textarea{width:100%;border:0;border-radius:0;background:transparent;padding:9px 8px;min-height:40px;resize:none;overflow:hidden;display:block;line-height:1.35}.gt td textarea:focus{outline:2px solid var(--moss);outline-offset:-2px;background:var(--card)}.gt tr.dn td textarea{text-decoration:line-through;color:var(--mute)}.gt td:nth-child(2){min-width:220px}.gt td:nth-child(5),.gt td:nth-child(13){min-width:200px}
++button.folder{display:block;width:100%;text-align:left;cursor:pointer;color:var(--ink);font:inherit;margin:0}button.folder:hover{border-color:var(--moss)}
+ </style>
+ </head>
+ <body>
+@@ -143,44 +148,51 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--moss)}
+ <div class="card" id="timerCfg"><h2>Timer settings</h2><p class="mute">Choose how long you focus and rest. Saved in this browser.</p>
+ <form class="row" id="cfgForm" style="margin-top:10px"><label>Focus (minutes) <input type="number" id="cfgF" min="1" max="180" step="1" inputmode="numeric" style="width:84px"></label><label>Rest (minutes) <input type="number" id="cfgR" min="1" max="60" step="1" inputmode="numeric" style="width:84px"></label><button class="btn ghost" id="cfgSave">Save</button><button class="btn ghost" type="button" id="cfgDef">Reset to 20 / 10</button></form>
+ <p class="mute" id="cfgMsg" role="status" style="margin-top:8px"></p></div>
+-<div class="card"><div class="row"><h2 style="margin:0">Subject:</h2><input class="grow" id="subjName" maxlength="40" list="subjList" placeholder="Tap to name what you are studying" aria-label="Subject"><datalist id="subjList"></datalist></div><p class="mute" id="clSub" style="margin-top:6px"></p>
++<div class="card"><div class="row"><h2 style="margin:0">Subject:</h2><input class="grow" id="subjName" maxlength="40" list="subjList" placeholder="Pick FAR, AFAR, MAS, AUD, TAX or RFBT" aria-label="Subject"><datalist id="subjList"></datalist></div><p class="mute" id="clSub" style="margin-top:6px"></p>
+ <form class="row" id="taskForm"><input class="grow" id="taskTxt" maxlength="80" placeholder="What will you finish this session?" required aria-label="Task"><select id="taskDiff" aria-label="Difficulty"><option value="easy">Easy (10 XP)</option><option value="medium">Medium (25 XP)</option><option value="hard">Hard (50 XP)</option></select><button class="btn ghost">Add task</button></form>
+ <ul class="tl" id="taskList"></ul>
+ <h3 style="margin-top:16px">Done ✅ <span class="mute" id="doneCt"></span></h3><ul class="tl" id="doneList"></ul></div>
+ </section>
+ 
+ <section id="tracker" class="view">
+-<div class="tabs" id="tabsBar"><button data-tt="overview">Overview</button><button data-tt="database">Database</button><button data-tt="input">Input &amp; settings</button></div>
++<div class="tabs" id="tabsBar"><button data-tt="overview">Overview</button><button data-tt="subjects">Subjects</button><button data-tt="mocks">Mock exams</button><button data-tt="plan">Weekly plan</button><button data-tt="database">Database</button><button data-tt="input">Input &amp; settings</button></div>
+ <div id="tt-overview">
+-<div class="card"><div class="row" style="justify-content:space-between"><h2>Study overview</h2><span class="mute" id="trkSub"></span></div><div class="bar" style="margin-top:10px"><div id="trkBar"></div></div><div class="stats" id="ovTiles"></div></div>
++<div class="card"><div class="row" style="justify-content:space-between"><h2>CPALE review overview</h2><span class="mute" id="trkSub"></span></div><div class="bar" style="margin-top:10px"><div id="trkBar"></div></div><div class="stats" id="ovTiles"></div></div>
++<div class="card"><h3>Progress by subject</h3><p class="mute">Topics completed in each CPALE subject.</p><div id="ovType"></div></div>
+ <div class="two"><div class="card"><h3>Due today</h3><ul class="tl" id="ovToday"></ul></div><div class="card"><h3>Priority list</h3><p class="mute">Pending work, closest due date first.</p><ul class="tl" id="prio"></ul></div></div>
+ <div class="two"><div class="card"><h3 id="exH">Upcoming exams</h3><ul class="tl" id="ovEx"></ul></div><div class="card"><h3 id="asH">Upcoming assignments</h3><ul class="tl" id="ovAs"></ul></div></div>
+-<div class="two"><div class="card"><h3>Progress by type</h3><div id="ovType"></div></div><div class="card"><h3>Status breakdown</h3><div id="trkPie"></div></div></div>
+-<div class="card"><h3>Pending by priority</h3><div id="ovPrio"></div></div>
++<div class="two"><div class="card"><h3>Status breakdown</h3><div id="trkPie"></div></div><div class="card"><h3>Pending by priority</h3><div id="ovPrio"></div></div></div>
+ </div>
+-<div id="tt-database" style="display:none"><div class="card"><h2>Study database</h2><p class="mute">Edit any cell. Tick the box when you finish. Click a heading to sort.</p>
+-<div class="gtb" style="margin-top:10px"><input class="grow" id="gq" placeholder="Search subjects" aria-label="Search"><select id="gtype" aria-label="Type filter"><option value="">All types</option><option value="exam">Exam</option><option value="assignment">Assignment</option></select><select id="gstat" aria-label="Status filter"><option value="">All status</option><option value="incomplete">Incomplete</option><option value="progress">In progress</option><option value="completed">Completed</option></select></div>
+-<div class="gw"><table class="gt" id="gridT"></table></div></div></div>
++<div id="tt-subjects" style="display:none"><div class="card"><h2>CPALE subjects</h2><p class="mute">Topics done, hours studied and mock average for each subject. Add your own topics in Input &amp; settings or inside a Database folder.</p></div><div class="two" id="sjGrid"></div></div>
++<div id="tt-mocks" style="display:none"><div class="card"><div class="row" style="justify-content:space-between"><h2>Mock exams</h2><span class="mute" id="mkSub"></span></div><div id="mkAvg"></div></div>
++<div class="card"><h3>Log a mock exam score</h3><form class="sf" id="mkForm" novalidate style="margin-top:10px"><label>Date<input type="date" id="mkD"></label><label>Subject<select id="mkSj"></select></label><label>Score (%)<input type="number" id="mkSc" min="0" max="100" step="0.1" inputmode="decimal"></label><label class="w">Notes<input id="mkN" maxlength="120" placeholder="Source, mistakes to fix"></label><div class="row w"><button class="btn">Save score</button></div></form></div>
++<div class="card"><h3>Recent scores</h3><ul class="tl" id="mkList"></ul></div></div>
++<div id="tt-plan" style="display:none"><div class="card"><h2>Weekly plan</h2><p class="mute">Blocks repeat every week. Hours studied come from the Focus timer and the log below.</p><div id="planWeek" style="margin-top:10px"></div></div>
++<div class="two"><div class="card"><h3>Add a study block</h3><form class="sf" id="planForm" novalidate style="margin-top:10px"><label>Day<select id="pDay"></select></label><label>Subject<select id="pSj"></select></label><label>Hours<input type="number" id="pH" min="0.25" max="16" step="0.25" value="2" inputmode="decimal"></label><label class="w">What to cover<input id="pNote" maxlength="80" placeholder="e.g. Leases and income taxes"></label><div class="row w"><button class="btn">Add block</button></div></form></div>
++<div class="card"><h3>Log hours studied</h3><p class="mute">For lectures or review classes done away from the timer.</p><form class="sf" id="lgForm" novalidate style="margin-top:10px"><label>Date<input type="date" id="lgD"></label><label>Subject<select id="lgSj"></select></label><label>Hours<input type="number" id="lgH" min="0.25" max="16" step="0.25" inputmode="decimal"></label><div class="row w"><button class="btn">Log hours</button></div></form></div></div></div>
++<div id="tt-database" style="display:none"><div id="dbFolders"><div class="card"><h2>Study database</h2><p class="mute">One folder per subject. Open a folder to see and edit its topics and tasks.</p><div class="row" style="margin-top:10px"><button class="btn ghost" id="dbClearAll" type="button">Delete all topics and tasks</button></div></div><div class="two" id="folderGrid"></div></div>
++<div id="dbOpen" style="display:none"><div class="card"><div class="row" style="justify-content:space-between"><button class="btn ghost" id="dbBack" type="button">‹ All folders</button><h2 id="dbTitle"></h2></div><p class="mute">Edit any cell. Tick the box when you finish. Click a heading to sort.</p>
++<div class="gtb" style="margin-top:10px"><button class="btn ghost" id="gAdd" type="button">+ Add row</button><button class="btn ghost" id="dbClear" type="button">Delete all in this folder</button><input class="grow" id="gq" placeholder="Search subjects" aria-label="Search"><select id="gtype" aria-label="Type filter"><option value="">All types</option><option value="drill">Drill</option><option value="selfstudy">Self study</option><option value="lecture">Online lecture</option></select><select id="gstat" aria-label="Status filter"><option value="">All status</option><option value="incomplete">Incomplete</option><option value="progress">In progress</option><option value="completed">Completed</option></select></div>
++<div class="gw"><table class="gt" id="gridT"></table></div></div></div></div>
+ <div id="tt-input" style="display:none">
+-<div class="card"><h2>Add a subject</h2><p class="mute">New entries start as Incomplete and become Completed when you tick them off.</p>
++<div class="card"><h2>Add a topic or task</h2><p class="mute">New entries start as Incomplete and become Completed when you tick them off.</p>
+ <form class="sf" id="subForm" novalidate style="margin-top:10px">
+-<label class="w">Subject or course<input id="subName" maxlength="60" list="crsList" placeholder="e.g. Biology midterm" aria-label="Subject name"></label>
+-<label>Type<select id="subType"><option value="exam">Exam</option><option value="assignment">Assignment</option></select></label>
++<label class="w">Topic or task<input id="subName" placeholder="e.g. Leases (PFRS 16)" aria-label="Topic name"></label><label>CPALE subject<select id="subSj"></select></label>
++<label>Type<select id="subType"><option value="drill">Drill</option><option value="selfstudy">Self study</option><option value="lecture">Online lecture</option></select></label>
+ <label>Difficulty<select id="subDiff"><option value="easy">Easy (10 XP)</option><option value="medium">Medium (25 XP)</option><option value="hard">Hard (50 XP)</option></select></label>
+ <label>Priority<select id="subPr"><option value="high">High</option><option value="medium" selected>Medium</option><option value="low">Low</option></select></label>
+ <label>Due date<input type="date" id="subDue"></label><label>Due time<input type="time" id="subTm"></label>
+-<label class="w">Description<input id="subDesc" maxlength="200" placeholder="Chapters, requirements"></label>
+-<label class="w">Notes<input id="subNotes" maxlength="200" placeholder="Anything to remember"></label>
+-<div class="row w"><button class="btn">Add subject</button></div></form></div>
+-<div class="two"><div class="card"><h3>My courses</h3><p class="mute">Up to 50. They appear as suggestions when you add a subject.</p><form class="row" id="crsForm" style="margin-top:8px"><input class="grow" id="crsName" maxlength="40" placeholder="Course name" aria-label="Course name"><button class="btn ghost">Add</button></form><div class="chips" id="crsChips"></div><datalist id="crsList"></datalist></div>
+-<div class="card"><h3>Type emojis</h3><p class="mute">Shown on the Focus page, Calendar and Overview.</p><form class="row" id="emoForm" style="margin-top:8px"><label>Exam <input id="emoEx" maxlength="4" style="width:70px"></label><label>Assignment <input id="emoAs" maxlength="4" style="width:70px"></label><button class="btn ghost">Save</button></form></div></div>
++<label class="w">Description<input id="subDesc" placeholder="Chapters, sources, what to cover"></label>
++<label class="w">Notes<input id="subNotes" placeholder="Anything to remember"></label>
++<label class="w" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="subWeak"> Mark as a weak area</label><div class="row w"><button class="btn">Add topic</button></div></form></div>
++<div class="two"><div class="card"><h3>Exam date and target</h3><p class="mute">Used for the countdown and to flag mock scores below your target.</p><form class="sf" id="examForm" novalidate style="margin-top:10px"><label>Exam date<input type="date" id="exDate"></label><label>Target score (%)<input type="number" id="exTarget" min="1" max="100" step="1" inputmode="numeric"></label><div class="row w"><button class="btn ghost">Save</button></div></form></div><div class="card"><h3>Type emojis</h3><p class="mute">Shown on the Focus page, Calendar and Overview.</p><form class="row" id="emoForm" style="margin-top:8px"><label>Drill <input id="emoDr" maxlength="4" style="width:70px"></label><label>Self study <input id="emoSs" maxlength="4" style="width:70px"></label><label>Online lecture <input id="emoOl" maxlength="4" style="width:70px"></label><button class="btn ghost">Save</button></form></div></div>
+ </div>
+ </section>
+ 
+ <section id="calendar" class="view">
+-<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn ghost" id="prevM" aria-label="Previous month">‹</button><h2 id="monLbl"></h2><button class="btn ghost" id="nextM" aria-label="Next month">›</button></div><div class="cal" id="cal"></div></div>
++<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn ghost" id="prevM" aria-label="Previous month">‹</button><h2 id="monLbl"></h2><button class="btn ghost" id="nextM" aria-label="Next month">›</button></div><div class="cal" id="cal"></div><div class="lg" style="margin-top:10px"><span><i class="c-task"></i>Task</span><span><i class="c-reminder"></i>Reminder</span><span><i class="c-class"></i>Class</span></div></div>
+ <div class="card"><h2 id="dayLbl"></h2>
+-<form class="row" id="itemForm" style="margin-top:10px"><select id="itType" aria-label="Type"><option value="task">Task</option><option value="reminder">Reminder</option></select><input class="grow" id="itTxt" maxlength="80" placeholder="Add a task or reminder" required aria-label="Text"><input type="time" id="itTime" aria-label="Time"><select id="itDiff" aria-label="Difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select><button class="btn ghost">Add</button></form>
++<form class="row" id="itemForm" style="margin-top:10px"><select id="itType" aria-label="Type"><option value="task">Task</option><option value="reminder">Reminder</option><option value="class">Class</option></select><input class="grow" id="itTxt" maxlength="80" placeholder="Add a task, reminder or class" required aria-label="Text"><input type="time" id="itTime" aria-label="Time"><select id="itMode" aria-label="Mode"><option value="f2f">Face to face</option><option value="online">Online</option></select><button class="btn ghost">Add</button></form>
+ <ul class="tl" id="itemList"></ul>
+ <h3 style="margin-top:16px">Notes for this day</h3><textarea id="note" rows="4" style="width:100%;margin-top:8px" placeholder="Write anything you want to remember"></textarea></div>
+ </section>
+@@ -215,9 +227,11 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--moss)}
+ 
+ <script>
+ var KEY="pawfocus-v1",XP={easy:10,medium:25,hard:50},STUDY=1200,BREAK=600;
+-var S={tasks:[],items:[],notes:{},sessions:[],habits:[{id:"h1",n:"Exercise"},{id:"h2",n:"Reading"},{id:"h3",n:"Meditation"},{id:"h4",n:"Drink water"}],hlog:{},lv:1,cfg:{f:20,r:10},subs:[],subject:"",page:"focus",tm:null,courses:[],emo:{exam:"📝",assignment:"📌"},ttab:"overview"};
++var S={tasks:[],items:[],notes:{},sessions:[],habits:[{id:"h1",n:"Exercise"},{id:"h2",n:"Reading"},{id:"h3",n:"Meditation"},{id:"h4",n:"Drink water"}],hlog:{},lv:1,cfg:{f:20,r:10},subs:[],hours:[],mocks:[],plan:[],exam:"",target:75,subject:"",page:"focus",tm:null,courses:[],emo:{exam:"📝",assignment:"📌"},ttab:"overview"};
+ try{var raw=localStorage.getItem(KEY);if(raw)S=Object.assign(S,JSON.parse(raw))}catch(e){}
+ function clampMin(v,lo,hi,d){v=Math.round(Number(v));return isFinite(v)&&v>=lo&&v<=hi?v:d}
++["hours","mocks","plan"].forEach(function(k){if(!Array.isArray(S[k]))S[k]=[]});
++if(!S.dbReset){S.subs=[];S.dbReset=1;save()}
+ S.cfg={f:clampMin(S.cfg&&S.cfg.f,1,180,20),r:clampMin(S.cfg&&S.cfg.r,1,60,10)};
+ STUDY=S.cfg.f*60;BREAK=S.cfg.r*60;
+ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+@@ -230,6 +244,8 @@ function ok(id,msg){var e=$(id),v=e.value.trim();e.setCustomValidity(v?"":msg);i
+ document.addEventListener("input",function(e){if(e.target.setCustomValidity)e.target.setCustomValidity("")});
+ function beep(){try{var a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.frequency.value=660;o.connect(a.destination);o.start();setTimeout(function(){o.stop()},350)}catch(e){}}
+ 
++var SJ=[["FAR","Financial Accounting and Reporting"],["AFAR","Advanced Financial Accounting and Reporting"],["MAS","Management Advisory Services"],["AUD","Auditing"],["TAX","Taxation"],["RFBT","Regulatory Framework for Business Transactions"]],SJN={},SJO={"":"None"},TABS=["overview","subjects","mocks","plan","database","input"],EMD={drill:"✏️",selfstudy:"📖",lecture:"🎧",topic:"📖",mock:"📝",exam:"📝",assignment:"📌"};
++SJ.forEach(function(q){SJN[q[0]]=1;SJO[q[0]]=q[0]});
+ /* XP and levels */
+ var TITLES=[["Pup Scout","🐾"],["Bone Collector","🦴"],["Ball Chaser","🎾"],["Good Boy Badge","🏅"],["Trail Sniffer","🌲"],["Fetch Champion","🏆"],["Pack Leader","🐺"],["Mountain Hound","⛰️"],["Golden Retriever","🌟"],["Legendary Dog","👑"]];
+ function totalXP(){var x=0;S.tasks.concat(S.items).forEach(function(t){if(t.type!=="reminder"&&t.done)x+=XP[t.d||"easy"]});
+@@ -243,7 +259,7 @@ var WORK='<svg class="dog" viewBox="0 0 200 160" role="img" aria-label="Puppy wo
+ var REST='<svg class="dog" viewBox="0 0 200 160" role="img" aria-label="Puppy resting"><text class="z" x="128" y="62">z</text><text class="z" x="128" y="62">z</text><text class="z" x="128" y="62">Z</text><ellipse cx="100" cy="146" rx="78" ry="6" fill="#6e4a2c" opacity=".25"/><g class="br"><ellipse cx="100" cy="116" rx="64" ry="30" fill="#c99a62"/><path d="M158 118q22 2 16-22" fill="none" stroke="#b8864f" stroke-width="10" stroke-linecap="round"/></g><circle cx="62" cy="112" r="24" fill="#c99a62"/><ellipse cx="48" cy="100" rx="9" ry="16" fill="#6e4a2c" transform="rotate(30 48 100)"/><path d="M52 112q5 5 10 0M68 112q5 5 10 0" fill="none" stroke="#3a2c20" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="56" cy="122" rx="6" ry="4.5" fill="#3a2c20"/><ellipse cx="78" cy="134" rx="16" ry="7" fill="#b8864f"/></svg>';
+ 
+ /* router */
+-var TT={focus:"Focus timer",tracker:"Study tracker",calendar:"Calendar",summary:"Summary",privacy:"Privacy policy",terms:"Terms and conditions",notfound:"Page not found"},curTitle="Paw Focus";
++var TT={focus:"Focus timer",tracker:"CPALE tracker",calendar:"Calendar",summary:"Summary",privacy:"Privacy policy",terms:"Terms and conditions",notfound:"Page not found"},curTitle="Paw Focus";
+ function show(v){if(v==="")v="focus";if(!TT[v])v="notfound";curTitle=TT[v]+" · Paw Focus";document.title=curTitle;window.scrollTo(0,0);document.querySelectorAll(".view").forEach(function(e){e.classList.toggle("on",e.id===v)});
+ document.querySelectorAll("nav button").forEach(function(b){if(b.dataset.v===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+ if({focus:1,tracker:1,calendar:1,summary:1}[v]&&S.page!==v){S.page=v;save()}if(v==="tracker")renderTracker();if(v==="summary")renderSummary();if(v==="calendar")renderCal();if(v==="focus")renderTasks()}
+@@ -289,13 +305,13 @@ function dleft(k){var n=Math.round((new Date(k+"T00:00")-new Date(ds(new Date())
+ function setSt(x,st){x.st=st;x.cd=st==="completed"?(x.cd||ds(new Date())):null}
+ 
+ /* focus tasks */
+-function allTasks(){var a=S.tasks.map(function(t){return{id:t.id,k:"t",text:t.text,d:t.d,done:t.done,dd:t.dd}});S.subs.forEach(function(x){a.push({id:x.id,k:"s",text:x.n,d:x.d,done:x.st==="completed",dd:x.cd,ty:x.ty,due:x.due})});return a}
+-function trow(t){var tag=(t.ty?emo(t.ty)+" "+cap(t.ty)+" · ":"")+(!t.done&&t.due?dleft(t.due)+" · ":"")+t.d+" · "+XP[t.d]+" XP";
++function allTasks(){var a=S.tasks.map(function(t){return{id:t.id,k:"t",text:t.text,d:t.d,done:t.done,dd:t.dd}});S.subs.forEach(function(x){if(x.st==="completed"||x.st==="progress"||x.due)a.push({id:x.id,k:"s",text:x.n,d:x.d,done:x.st==="completed",dd:x.cd,ty:x.ty,due:x.due,sj:x.sj})});return a}
++function trow(t){var tag=(t.ty?emo(t.ty)+" "+(t.sj?t.sj+" ":"")+(TY[t.ty]||cap(t.ty))+" · ":"")+(!t.done&&t.due?dleft(t.due)+" · ":"")+t.d+" · "+XP[t.d]+" XP";
+ return'<li class="'+(t.done?"done":"")+'"><input type="checkbox" data-id="'+t.id+'" data-k="'+t.k+'" '+(t.done?"checked":"")+' aria-label="Done"><span class="t">'+esc(t.text)+'</span><span class="tag'+(!t.done&&t.due&&t.due<ds(new Date())?" od":"")+'">'+esc(tag)+'</span>'+(t.k==="t"?'<button class="x" data-del="'+t.id+'" aria-label="Delete task">✕</button>':"")+"</li>"}
+ function renderTasks(){var a=allTasks(),p=a.filter(function(t){return !t.done}).sort(byDue),d=a.filter(function(t){return t.done}).sort(function(x,y){return(y.dd||"").localeCompare(x.dd||"")});
+ $("clSub").textContent=(S.subject?"Studying "+S.subject+". ":"")+todaySessions()+" session"+(todaySessions()===1?"":"s")+" finished today. Check tasks off to earn XP.";
+-$("subjList").innerHTML=S.subs.map(function(x){return'<option value="'+esc(x.n)+'">'}).join("");
+-$("taskList").innerHTML=p.length?p.map(trow).join(""):'<li class="mute">Nothing to do. Add a task above or a subject in the Tracker.</li>';
++$("subjList").innerHTML=SJ.map(function(q){return'<option value="'+q[0]+'">'+q[1]+"</option>"}).join("");
++$("taskList").innerHTML=p.length?p.map(trow).join(""):'<li class="mute">Nothing to do. Add a task above. Topics show here once they have a due date or are In progress.</li>';
+ $("doneCt").textContent="("+d.length+")";
+ $("doneList").innerHTML=d.length?d.slice(0,20).map(trow).join(""):'<li class="mute">Finished tasks move here and are remembered.</li>'}
+ $("taskForm").onsubmit=function(e){e.preventDefault();var v=ok("taskTxt","Enter a task before adding it.");if(!v)return;S.tasks.push({id:uid(),text:v,d:$("taskDiff").value,done:0,dd:null});$("taskTxt").value="";save();renderTasks()};
+@@ -306,72 +322,105 @@ $("taskList").onclick=onTask;$("doneList").onclick=onTask;
+ $("subjName").value=S.subject||"";$("subjName").oninput=function(){S.subject=this.value.trim().slice(0,40);save();paint();renderTasks()};
+ 
+ /* tracker */
+-var TY={exam:"Exam",assignment:"Assignment"},PRL={high:"High",medium:"Medium",low:"Low"},DL={easy:"Easy · 10 XP",medium:"Medium · 25 XP",hard:"Hard · 50 XP"},gS={k:"due",dir:1};
+-function emo(t){return(S.emo&&S.emo[t])||(t==="exam"?"📝":"📌")}
++var TY={drill:"Drill",selfstudy:"Self study",lecture:"Online lecture",topic:"Topic",mock:"Mock exam",exam:"Exam",assignment:"Assignment"},TYC={drill:"Drill",selfstudy:"Self study",lecture:"Online lecture"},PRL={high:"High",medium:"Medium",low:"Low"},DL={easy:"Easy · 10 XP",medium:"Medium · 25 XP",hard:"Hard · 50 XP"},gS={k:"due",dir:1};
++function emo(t){return(S.emo&&S.emo[t])||EMD[t]||"📌"}
+ function opts(o,v){return Object.keys(o).map(function(k){return'<option value="'+k+'"'+(k===v?" selected":"")+">"+o[k]+"</option>"}).join("")}
+ function dayN(k){return k?Math.round((new Date(k+"T00:00")-new Date(ds(new Date())+"T00:00"))/864e5):null}
+-function cmp(a,b){var k=gS.k,v=function(x){return k==="due"||k==="dl"?(x.due||"9999"):k==="pr"?"hml".indexOf((x.pr||"medium").charAt(0)):k==="ck"?x.st:String(x[k]||"").toLowerCase()},A=v(a),B=v(b);return(A<B?-1:A>B?1:0)*gS.dir}
+-function gRow(x){var dn=x.st==="completed",n=dayN(x.due),od=!dn&&n!==null&&n<0,pr=x.pr||"medium",id=' data-id="'+x.id+'"',dl=dn?"✓":n===null?"–":n,i=function(f,v,m){return'<td><input data-f="'+f+'"'+id+' value="'+esc(v||"")+'" maxlength="'+m+'" aria-label="'+f+'"></td>'};
+-return'<tr class="'+(dn?"dn ":"")+(od?"ov":"")+'"><td class="ck"><input type="checkbox" data-f="ck"'+id+(dn?" checked":"")+' aria-label="Mark completed"></td>'+i("n",x.n,60)+'<td><select data-f="ty"'+id+">"+opts(TY,x.ty)+"</select></td>"+i("desc",x.desc,200)
++function cmp(a,b){var k=gS.k,v=function(x){return k==="due"||k==="dl"?(x.due||"9999"):k==="pr"?"hml".indexOf((x.pr||"medium").charAt(0)):k==="ck"?x.st:k==="weak"?(x.weak?"0":"1"):String(x[k]||"").toLowerCase()},A=v(a),B=v(b);return(A<B?-1:A>B?1:0)*gS.dir}
++function gRow(x){var dn=x.st==="completed",n=dayN(x.due),od=!dn&&n!==null&&n<0,pr=x.pr||"medium",id=' data-id="'+x.id+'"',dl=dn?"✓":n===null?"–":n,i=function(f,v,m){return'<td><textarea rows="1" data-f="'+f+'"'+id+' aria-label="'+f+'">'+esc(v||"")+'</textarea></td>'};
++return'<tr class="'+(dn?"dn ":"")+(od?"ov":"")+'"><td class="ck"><input type="checkbox" data-f="ck"'+id+(dn?" checked":"")+' aria-label="Mark completed"></td>'+i("n",x.n,60)+'<td><select data-f="sj"'+id+">"+opts(SJO,x.sj||"")+'</select></td><td><select data-f="ty"'+id+">"+opts(TYC[x.ty]?TYC:TY,x.ty)+"</select></td>"+i("desc",x.desc,200)
+ +'<td><select class="pr-'+pr+'" data-f="pr"'+id+">"+opts(PRL,pr)+"</select></td><td>"+(dn?'<span class="chip st-completed">Completed</span>':'<select class="st-'+x.st+'" data-f="st"'+id+">"+opts({incomplete:"Incomplete",progress:"In progress"},x.st)+"</select>")+"</td>"
+-+'<td><input type="date" data-f="due"'+id+' value="'+esc(x.due||"")+'"></td><td><input type="time" data-f="tm"'+id+' value="'+esc(x.tm||"")+'"></td><td class="dl'+(od?" od":"")+'">'+dl+'</td><td><select data-f="d"'+id+">"+opts(DL,x.d)+"</select></td>"+i("notes",x.notes,200)+'<td><button class="x" data-del="'+x.id+'" aria-label="Delete">✕</button></td></tr>'}
+-function renderGrid(){var q=$("gq").value.toLowerCase(),ft=$("gtype").value,fs=$("gstat").value,H=[["ck","✓"],["n","Subject"],["ty","Type"],["desc","Description"],["pr","Priority"],["st","Status"],["due","Due date"],["tm","Time"],["dl","Days left"],["d","Level"],["notes","Notes"],["",""]];
+-var R=S.subs.filter(function(x){return(!q||(x.n+" "+(x.desc||"")+" "+(x.notes||"")).toLowerCase().indexOf(q)>-1)&&(!ft||x.ty===ft)&&(!fs||x.st===fs)}).sort(cmp);
+-$("gridT").innerHTML="<tr>"+H.map(function(h){return"<th"+(h[0]?' data-sort="'+h[0]+'"':"")+">"+h[1]+(h[0]&&h[0]===gS.k?(gS.dir>0?" ▲":" ▼"):"")+"</th>"}).join("")+"</tr>"+(R.length?R.map(gRow).join(""):'<tr><td colspan="12" style="padding:14px" class="mute">'+(S.subs.length?"No matches.":"Nothing here yet. Add your first subject in the Input & settings tab.")+"</td></tr>")}
+-function ovLi(x){var n=dayN(x.due);return'<li><input type="checkbox" data-oid="'+x.id+'" aria-label="Mark completed"><span class="t">'+emo(x.ty)+" "+esc(x.n)+'</span><span class="tag'+(n!==null&&n<0?" od":"")+'">'+(x.due?dleft(x.due)+(x.tm?" · "+x.tm:""):"no due date")+"</span></li>"}
+++'<td><input type="date" data-f="due"'+id+' value="'+esc(x.due||"")+'"></td><td><input type="time" data-f="tm"'+id+' value="'+esc(x.tm||"")+'"></td><td class="dl'+(od?" od":"")+'">'+dl+'</td><td><select data-f="d"'+id+">"+opts(DL,x.d)+"</select></td>"+'<td class="ck"><input type="checkbox" data-f="weak"'+id+(x.weak?" checked":"")+' aria-label="Weak area"></td>'+i("notes",x.notes,200)+'<td><button class="x" data-del="'+x.id+'" aria-label="Delete">✕</button></td></tr>'}
++function renderGrid(){var q=$("gq").value.toLowerCase(),ft=$("gtype").value,fj=S.dbf||"",fs=$("gstat").value,H=[["ck","✓"],["n","Topic or task"],["sj","CPALE"],["ty","Type"],["desc","Description"],["pr","Priority"],["st","Status"],["due","Due date"],["tm","Time"],["dl","Days left"],["d","Level"],["weak","Weak"],["notes","Notes"],["",""]];
++var R=S.subs.filter(function(x){return(!q||(x.n+" "+(x.desc||"")+" "+(x.notes||"")).toLowerCase().indexOf(q)>-1)&&(!ft||x.ty===ft)&&(!fj||(fj==="none"?!x.sj:x.sj===fj))&&(!fs||x.st===fs)}).sort(cmp);
++$("gridT").innerHTML="<tr>"+H.map(function(h){return"<th"+(h[0]?' data-sort="'+h[0]+'"':"")+">"+h[1]+(h[0]&&h[0]===gS.k?(gS.dir>0?" ▲":" ▼"):"")+"</th>"}).join("")+"</tr>"+(R.length?R.map(gRow).join(""):'<tr><td colspan="14" style="padding:14px" class="mute">'+(S.subs.length?"No matches.":"Nothing here yet. Add a topic with + Add row or in Input & settings.")+"</td></tr>")}
++function ovLi(x){var n=dayN(x.due);return'<li><input type="checkbox" data-oid="'+x.id+'" aria-label="Mark completed"><span class="t">'+emo(x.ty)+" "+(x.sj?"["+x.sj+"] ":"")+esc(x.n)+'</span><span class="tag'+(n!==null&&n<0?" od":"")+'">'+(x.due?dleft(x.due)+(x.tm?" · "+x.tm:""):"no due date")+"</span></li>"}
+ function renderOverview(){var A=S.subs,n=A.length,c=A.filter(function(x){return x.st==="completed"}).length,P=A.filter(function(x){return x.st!=="completed"}).sort(byDue),td=ds(new Date()),ov=P.filter(function(x){return x.due&&x.due<td}).length,pc=n?Math.round(c/n*100):0;
+ $("trkSub").textContent=n?c+" of "+n+" completed ("+pc+"%)":"No subjects yet";$("trkBar").style.width=pc+"%";
+-$("ovTiles").innerHTML=[["Total",n],["Completed",c],["Pending",n-c],["Overdue",ov]].map(function(a){return"<div><b>"+a[1]+"</b>"+a[0]+"</div>"}).join("");
++$("ovTiles").innerHTML=[["Topics & tasks",n],["Completed",c],["Pending",n-c],["Overdue",ov]].concat(S.exam?[["Days to exam",Math.max(0,dayN(S.exam))]]:[]).map(function(a){return"<div><b>"+a[1]+"</b>"+a[0]+"</div>"}).join("");
+ var L=function(id,l,m){$(id).innerHTML=l.length?l.slice(0,6).map(ovLi).join(""):'<li class="mute">'+m+"</li>"};
+ L("ovToday",P.filter(function(x){return x.due===td}),"Nothing due today.");
+-$("exH").textContent=emo("exam")+" Upcoming exams";$("asH").textContent=emo("assignment")+" Upcoming assignments";
+-L("ovEx",P.filter(function(x){return x.ty==="exam"}),"No pending exams.");L("ovAs",P.filter(function(x){return x.ty==="assignment"}),"No pending assignments.");
++$("exH").textContent=emo("lecture")+" Online lectures ahead";$("asH").textContent=emo("selfstudy")+" Drills and self study next";
++L("ovEx",P.filter(function(x){return x.ty==="lecture"}),"No online lectures scheduled.");L("ovAs",P.filter(function(x){return x.ty!=="lecture"}),"No pending drills or self study.");
+ $("prio").innerHTML=P.length?P.slice(0,8).map(function(x){return'<li><span class="t">'+emo(x.ty)+" "+esc(x.n)+'</span><span class="tag'+(x.due&&x.due<td?" od":"")+'">'+(x.due?dleft(x.due):"no due date")+"</span></li>"}).join(""):'<li class="mute">'+(n?"All caught up. Great work!":"Nothing pending.")+"</li>";
+-$("ovType").innerHTML=["exam","assignment"].map(function(t){var T=A.filter(function(x){return x.ty===t}),d=T.filter(function(x){return x.st==="completed"}).length;return'<div class="hb"><span>'+emo(t)+" "+TY[t]+'</span><div class="bar"><div style="width:'+(T.length?Math.round(d/T.length*100):0)+'%"></div></div><b>'+d+"/"+T.length+"</b></div>"}).join("");
++$("ovType").innerHTML=SJ.map(function(q){var T=A.filter(function(x){return x.sj===q[0]}),d=T.filter(function(x){return x.st==="completed"}).length;return'<div class="hb" style="grid-template-columns:60px 1fr 96px"><span>'+q[0]+'</span><div class="bar"><div style="width:'+(T.length?Math.round(d/T.length*100):0)+'%"></div></div><b style="white-space:nowrap">'+d+"/"+T.length+" · "+(T.length?Math.round(d/T.length*100):0)+"%</b></div>"}).join("");
+ var ip=A.filter(function(x){return x.st==="progress"}).length,ic=n-c-ip,off=0,cols=[[c,"var(--moss)","Completed"],[ip,"var(--umber)","In progress"],[ic,"var(--clay)","Incomplete"]],rings="";
+ cols.forEach(function(q){var p=n?q[0]/n*100:0;if(p>0)rings+='<circle cx="21" cy="21" r="15.9155" fill="none" stroke="'+q[1]+'" stroke-width="9" stroke-dasharray="'+p+" "+(100-p)+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 21 21)"/>';off+=p});
+ $("trkPie").innerHTML=n?'<svg viewBox="0 0 42 42" width="180" style="display:block;margin:0 auto" role="img" aria-label="'+pc+' percent completed"><circle cx="21" cy="21" r="15.9155" fill="none" stroke="var(--sand)" stroke-width="9"/>'+rings+'<text x="21" y="23.5" font-size="7" text-anchor="middle" fill="var(--ink)" font-weight="700">'+pc+'%</text></svg><div class="lg" style="margin-top:8px">'+cols.map(function(q){return'<span><i style="background:'+q[1]+'"></i>'+q[2]+" "+q[0]+"</span>"}).join("")+"</div>":'<p class="mute">Add a subject to see your status breakdown.</p>';
+ var pm=Math.max(1,P.filter(function(x){return 1}).length);
+ $("ovPrio").innerHTML='<div class="vb">'+["high","medium","low"].map(function(p){var k=P.filter(function(x){return(x.pr||"medium")===p}).length;return'<div><i class="pr-'+p+'" style="height:'+(22+k/pm*90)+'px">'+k+"</i>"+PRL[p]+"</div>"}).join("")+"</div>"}
+-function renderSettings(){var C=S.courses;$("crsChips").innerHTML=C.length?C.map(function(c,i){return"<span>"+esc(c)+'<button data-cx="'+i+'" aria-label="Remove '+esc(c)+'">✕</button></span>'}).join(""):'<span class="mute" style="background:none">No courses yet.</span>';
+-$("crsList").innerHTML=C.map(function(c){return'<option value="'+esc(c)+'">'}).join("");$("emoEx").value=emo("exam");$("emoAs").value=emo("assignment")}
+-function applyTab(){var t=S.ttab;["overview","database","input"].forEach(function(n){$("tt-"+n).style.display=n===t?"":"none"});var bs=$("tabsBar").children||[];for(var i=0;i<bs.length;i++)bs[i].setAttribute("aria-current",bs[i].dataset.tt===t)}
+-function renderTracker(){if(["overview","database","input"].indexOf(S.ttab)<0)S.ttab="overview";renderOverview();renderGrid();renderSettings();applyTab()}
++function renderSettings(){$("exDate").value=S.exam||"";$("exTarget").value=S.target;var C=[];$("emoDr").value=emo("drill");$("emoSs").value=emo("selfstudy");$("emoOl").value=emo("lecture")}
++function applyTab(){setTimeout(fitRows,0);var t=S.ttab;TABS.forEach(function(n){$("tt-"+n).style.display=n===t?"":"none"});var bs=$("tabsBar").children||[];for(var i=0;i<bs.length;i++)bs[i].setAttribute("aria-current",bs[i].dataset.tt===t)}
++function renderTracker(){if(TABS.indexOf(S.ttab)<0)S.ttab="overview";renderOverview();renderSubjects();renderMocks();renderPlan();renderFolders();applyDb();renderGrid();fitRows();renderSettings();applyTab()}
+ $("tabsBar").onclick=function(e){var t=e.target.dataset.tt;if(t){S.ttab=t;save();applyTab();window.scrollTo(0,0)}};
+-["gq","gtype","gstat"].forEach(function(id){$(id).oninput=renderGrid});
+-$("gridT").onclick=function(e){var k=e.target.dataset.sort,d=e.target.dataset.del;if(k){gS.dir=gS.k===k?-gS.dir:1;gS.k=k;renderGrid()}
++["gq","gtype","gstat"].forEach(function(id){$(id).oninput=function(){renderGrid();fitRows()}});
++function renderFolders(){var F=SJ.map(function(q){return[q[0],q[1]]});if(S.subs.some(function(x){return !x.sj}))F.push(["none","Not assigned to a subject"]);
++$("folderGrid").innerHTML=F.map(function(f){var T=S.subs.filter(function(x){return f[0]==="none"?!x.sj:x.sj===f[0]}),d=T.filter(function(x){return x.st==="completed"}).length;return'<button type="button" class="card folder" data-fo="'+f[0]+'"><span style="font-size:1.6rem">📁</span> <b>'+(f[0]==="none"?"Unsorted":f[0])+'</b><span class="mute" style="display:block">'+f[1]+'</span><span class="bar" style="display:block;margin:10px 0"><span style="display:block;height:100%;background:var(--moss);width:'+(T.length?Math.round(d/T.length*100):0)+'%"></span></span><span class="mute">'+T.length+" items · "+d+" done</span></button>"}).join("")}
++function applyDb(){var o=S.dbf||"";if(o&&o!=="none"&&!SJN[o])o=S.dbf="";$("dbFolders").style.display=o?"none":"";$("dbOpen").style.display=o?"":"none";if(o)$("dbTitle").textContent="📁 "+(o==="none"?"Unsorted":o)}
++$("folderGrid").onclick=function(e){var b=e.target.closest("button");if(b&&b.dataset.fo){S.dbf=b.dataset.fo;save();renderTracker();window.scrollTo(0,0)}};
++$("dbClearAll").onclick=function(){if(!S.subs.length){toast("Nothing to delete.");return}if(confirm("Delete all "+S.subs.length+" topics and tasks in every folder? This cannot be undone.")){S.subs=[];save();renderTracker();checkLevel();toast("Database cleared.")}};
++$("dbClear").onclick=function(){var o=S.dbf,m=function(x){return o==="none"?!x.sj:x.sj===o},n=S.subs.filter(m).length;if(!n){toast("This folder is already empty.");return}if(confirm("Delete all "+n+" items in this folder? This cannot be undone.")){S.subs=S.subs.filter(function(x){return !m(x)});save();renderTracker();checkLevel();toast("Folder cleared.")}};
++$("dbBack").onclick=function(){S.dbf="";save();renderTracker();window.scrollTo(0,0)};
++function fitRows(){$("gridT").querySelectorAll("textarea").forEach(function(t){if(t.offsetParent){t.style.height="auto";t.style.height=t.scrollHeight+"px"}})}
++$("gridT").oninput=function(e){if(e.target.tagName==="TEXTAREA"){e.target.style.height="auto";e.target.style.height=e.target.scrollHeight+"px"}};
++$("gAdd").onclick=function(){S.subs.push({id:uid(),n:"New topic",ty:"selfstudy",desc:"",d:"medium",pr:"medium",st:"incomplete",due:"",tm:"",notes:"",sj:S.dbf==="none"?"":S.dbf,weak:false,cd:null});gS={k:"due",dir:1};save();renderTracker();toast("Row added. Edit any cell.")};
++$("gridT").onclick=function(e){var k=e.target.dataset.sort,d=e.target.dataset.del;if(k){gS.dir=gS.k===k?-gS.dir:1;gS.k=k;renderGrid();fitRows()}
+ if(d&&confirm("Delete this subject?")){S.subs=S.subs.filter(function(q){return q.id!==d});save();renderTracker();checkLevel()}};
+-$("gridT").onchange=function(e){var f=e.target.dataset.f,id=e.target.dataset.id,x=f&&S.subs.find(function(q){return q.id===id});if(!x)return;var v=e.target.value;
++$("gridT").onchange=function(e){var f=e.target.dataset.f,id=e.target.dataset.id,x=f&&S.subs.find(function(q){return q.id===id});if(!x)return;var v=e.target.value.replace(/\s*\n\s*/g," ");
+ if(f==="ck"){setSt(x,e.target.checked?"completed":"incomplete");if(e.target.checked)toast("Completed! +"+XP[x.d]+" XP")}
+-else if(f==="n"){v=v.trim();if(!v){e.target.value=x.n;return}x.n=v}else if(f==="st")setSt(x,v);else x[f]=v.trim?v.trim():v;
++else if(f==="n"){v=v.trim();if(!v){e.target.value=x.n;return}x.n=v}else if(f==="st")setSt(x,v);else if(f==="weak")x.weak=e.target.checked;else x[f]=v.trim?v.trim():v;
+ save();if(f!=="n"&&f!=="desc"&&f!=="notes"&&f!=="tm")renderTracker();else renderOverview();checkLevel()};
+ $("ovToday").onchange=$("ovEx").onchange=$("ovAs").onchange=function(e){var id=e.target.dataset.oid;if(!id)return;setSt(S.subs.find(function(q){return q.id===id}),"completed");save();renderTracker();checkLevel();toast("Completed! It moved to Done on your Focus page.")};
+ $("subForm").onsubmit=function(e){e.preventDefault();var v=ok("subName","Enter a subject name.");if(!v)return;
+-S.subs.push({id:uid(),n:v,ty:$("subType").value,desc:$("subDesc").value.trim(),d:$("subDiff").value,pr:$("subPr").value,st:"incomplete",due:$("subDue").value||"",tm:$("subTm").value||"",notes:$("subNotes").value.trim(),cd:null});
+-$("subForm").reset();save();renderTracker();toast("Added as Incomplete. Find it in the Database tab and on your Focus page.")};
+-$("crsForm").onsubmit=function(e){e.preventDefault();var v=ok("crsName","Enter a course name.");if(!v)return;if(S.courses.length>=50){toast("You can save up to 50 courses.");return}
+-if(S.courses.some(function(c){return c.toLowerCase()===v.toLowerCase()})){toast("That course is already saved.");return}S.courses.push(v);$("crsName").value="";save();renderSettings()};
+-$("crsChips").onclick=function(e){var i=e.target.dataset.cx;if(i!==undefined){S.courses.splice(Number(i),1);save();renderSettings()}};
+-$("emoForm").onsubmit=function(e){e.preventDefault();S.emo={exam:$("emoEx").value.trim()||"📝",assignment:$("emoAs").value.trim()||"📌"};save();renderTracker();renderTasks();toast("Emojis saved.")};
++S.subs.push({id:uid(),n:v,ty:$("subType").value,desc:$("subDesc").value.trim(),d:$("subDiff").value,pr:$("subPr").value,st:"incomplete",due:$("subDue").value||"",tm:$("subTm").value||"",notes:$("subNotes").value.trim(),sj:$("subSj").value,weak:$("subWeak").checked,cd:null});
++$("subForm").reset();save();renderTracker();toast("Added as Incomplete. It shows on Focus once it has a due date or is In progress.")};
++$("emoForm").onsubmit=function(e){e.preventDefault();S.emo=Object.assign({},S.emo,{drill:$("emoDr").value.trim()||EMD.drill,selfstudy:$("emoSs").value.trim()||EMD.selfstudy,lecture:$("emoOl").value.trim()||EMD.lecture});save();renderTracker();renderTasks();toast("Emojis saved.")};
++
++/* CPALE */
++var DN=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
++function sjOf(t){var w=String(t||"").trim().toUpperCase().split(/[^A-Z]/)[0];return SJN[w]?w:""}
++function mocksOf(c){return S.mocks.filter(function(m){return m.sj===c}).sort(function(a,b){return a.d.localeCompare(b.d)})}
++function avgOf(l){return l.length?l.reduce(function(a,m){return a+m.sc},0)/l.length:null}
++function hrsBy(c){var m=0;S.sessions.forEach(function(x){if(sjOf(x.s)===c)m+=x.m});S.hours.forEach(function(h){if(h.sj===c)m+=h.m});return m}
++function hrsOn(k){var m=0;S.sessions.forEach(function(x){if(x.d===k)m+=x.m});S.hours.forEach(function(h){if(h.d===k)m+=h.m});return m}
++function fh(m){return(Math.round(m/6)/10)+" h"}
++function bad(id,msg){var e=$(id);e.setCustomValidity(msg);e.reportValidity()}
++function renderSubjects(){$("sjGrid").innerHTML=SJ.map(function(q){var c=q[0],T=S.subs.filter(function(x){return x.sj===c}),d=T.filter(function(x){return x.st==="completed"}).length,W=T.filter(function(x){return x.weak}),av=avgOf(mocksOf(c));
++return'<div class="card"><div class="row" style="justify-content:space-between"><h3>'+c+'</h3><span class="mute">'+d+" of "+T.length+' topics</span></div><p class="mute">'+q[1]+'</p><div class="bar" style="margin:10px 0"><div style="width:'+(T.length?Math.round(d/T.length*100):0)+'%"></div></div><div class="stats"><div><b>'+fh(hrsBy(c))+"</b>Studied</div><div><b>"+(av===null?"–":Math.round(av)+"%")+"</b>Mock average</div><div><b>"+W.length+"</b>Weak areas</div></div>"+(W.length?'<div class="chips">'+W.slice(0,5).map(function(x){return'<span style="padding:4px 12px">'+esc(x.n)+"</span>"}).join("")+"</div>":"")+"</div>"}).join("")}
++function renderMocks(){var t=Number(S.target)||75,R=SJ.map(function(q){var l=mocksOf(q[0]);return{c:q[0],a:avgOf(l),last:l.length?l[l.length-1].sc:null,prev:l.length>1?l[l.length-2].sc:null}}),G=R.filter(function(r){return r.a!==null}),ga=G.length?G.reduce(function(a,r){return a+r.a},0)/G.length:null;
++$("mkSub").textContent=ga===null?"No scores yet":"Average "+ga.toFixed(1)+"% · target "+t+"%";
++$("mkAvg").innerHTML=R.map(function(r){var tr=r.prev===null?"":r.last>r.prev?" ▲":r.last<r.prev?" ▼":"";return'<div class="hb"><span>'+r.c+'</span><div class="bar" style="position:relative"><div style="width:'+(r.a===null?0:Math.min(100,r.a))+"%;background:var("+(r.a!==null&&r.a<t?"--clay":"--moss")+')"></div><span style="position:absolute;left:'+t+'%;top:0;bottom:0;width:2px;background:var(--ink)"></span></div><b style="white-space:nowrap">'+(r.a===null?"–":Math.round(r.a)+"%")+tr+"</b></div>"}).join("")+'<p class="mute">The line is your target. Arrows compare your latest score with the one before it.</p>';
++var L=S.mocks.slice().sort(function(a,b){return b.d.localeCompare(a.d)}).slice(0,30);
++$("mkList").innerHTML=L.length?L.map(function(m){return'<li><span class="t"><span'+(m.sc<t?' class="od"':"")+">"+m.sc+"%</span> · "+m.sj+(m.n?" · "+esc(m.n):"")+'</span><span class="tag">'+m.d+'</span><button class="x" data-mdel="'+m.id+'" aria-label="Delete score">✕</button></li>'}).join(""):'<li class="mute">Scores you log show up here.</li>'}
++$("mkForm").onsubmit=function(e){e.preventDefault();var v=Number($("mkSc").value);if($("mkSc").value===""||!(v>=0&&v<=100)){bad("mkSc","Enter a score from 0 to 100.");return}S.mocks.push({id:uid(),d:$("mkD").value||today,sj:$("mkSj").value,sc:Math.round(v*10)/10,n:$("mkN").value.trim()});$("mkSc").value="";$("mkN").value="";save();renderTracker();toast("Score saved.")};
++$("mkList").onclick=function(e){var id=e.target.dataset.mdel;if(id&&confirm("Delete this score?")){S.mocks=S.mocks.filter(function(m){return m.id!==id});save();renderTracker()}};
++function renderPlan(){var td=ds(new Date());$("planWeek").innerHTML=weekDates().map(function(d,i){var k=ds(d),B=S.plan.filter(function(b){return b.day===i}),pl=B.reduce(function(a,b){return a+b.h},0),got=hrsOn(k);
++return'<div class="card" style="margin:0 0 10px;'+(k===td?"border-color:var(--moss)":"")+'"><div class="row" style="justify-content:space-between"><h3>'+DN[i]+" "+d.getDate()+(k===td?" (today)":"")+'</h3><span class="mute">'+(pl?"Planned "+pl+" h · ":"")+"Studied "+fh(got)+"</span></div>"+(pl?'<div class="bar" style="margin-top:8px"><div style="width:'+Math.min(100,Math.round(got/60/pl*100))+'%"></div></div>':"")+'<ul class="tl">'+(B.length?B.map(function(b){return'<li><span class="t">'+b.sj+" · "+b.h+" h"+(b.note?" · "+esc(b.note):"")+'</span><button class="x" data-pdel="'+b.id+'" aria-label="Remove block">✕</button></li>'}).join(""):'<li class="mute">Nothing planned.</li>')+"</ul></div>"}).join("")}
++$("planWeek").onclick=function(e){var id=e.target.dataset.pdel;if(id){S.plan=S.plan.filter(function(b){return b.id!==id});save();renderPlan()}};
++$("planForm").onsubmit=function(e){e.preventDefault();var h=Number($("pH").value);if(!(h>=.25&&h<=16)){bad("pH","Enter hours from 0.25 to 16.");return}S.plan.push({id:uid(),day:Number($("pDay").value),sj:$("pSj").value,h:h,note:$("pNote").value.trim()});$("pNote").value="";save();renderPlan();toast("Block added.")};
++$("lgForm").onsubmit=function(e){e.preventDefault();var h=Number($("lgH").value);if(!(h>=.25&&h<=16)){bad("lgH","Enter hours from 0.25 to 16.");return}S.hours.push({id:uid(),d:$("lgD").value||today,sj:$("lgSj").value,m:Math.round(h*60)});$("lgH").value="";save();renderTracker();toast("Logged "+h+" h of "+$("lgSj").value+".")};
++$("examForm").onsubmit=function(e){e.preventDefault();var t=Number($("exTarget").value);S.exam=$("exDate").value||"";S.target=t>=1&&t<=100?Math.round(t):75;save();renderTracker();toast("Saved.")};
++(function(){var o=SJ.map(function(q){return'<option value="'+q[0]+'">'+q[0]+" · "+q[1]+"</option>"}).join("");["pSj","lgSj","mkSj"].forEach(function(i){$(i).innerHTML=o});$("subSj").innerHTML='<option value="">None</option>'+o;$("pDay").innerHTML=DN.map(function(n,i){return'<option value="'+i+'">'+n+"</option>"}).join("");$("mkD").value=today;$("lgD").value=today})();
+ 
+ /* calendar */
+ var vy=new Date().getFullYear(),vm=new Date().getMonth(),sel=today;
++function calItems(k){var a=S.items.filter(function(x){return x.date===k}).map(function(x){return{c:x.type,t:x.text,tm:x.time||"",m:x.mode==="online"?"Online":x.mode?"Face to face":""}});S.subs.forEach(function(x){if(x.due===k)a.push({c:"task",t:x.n,tm:x.tm||""})});return a.sort(function(p,q){return(p.tm||"99").localeCompare(q.tm||"99")})}
+ function renderCal(){var first=new Date(vy,vm,1),days=new Date(vy,vm+1,0).getDate(),h="";
+ $("monLbl").textContent=first.toLocaleString("en",{month:"long",year:"numeric"});
+ ["Su","Mo","Tu","We","Th","Fr","Sa"].forEach(function(d){h+="<b>"+d+"</b>"});
+ for(var i=0;i<first.getDay();i++)h+='<button class="blank" tabindex="-1" aria-hidden="true"></button>';
+ for(var d=1;d<=days;d++){var k=vy+"-"+String(vm+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+-var dot=S.items.some(function(x){return x.date===k})||S.subs.some(function(x){return x.due===k})||S.notes[k];
+-h+='<button data-k="'+k+'" class="'+(k===sel?"sel ":"")+(k===today?"today":"")+'">'+d+(dot?"<i></i>":"")+"</button>"}
++var E=calItems(k);
++h+='<button data-k="'+k+'" class="'+(k===sel?"sel ":"")+(k===today?"today":"")+'"><em>'+d+"</em>"+E.slice(0,2).map(function(x){return'<span class="ch c-'+x.c+'" title="'+esc(x.t)+(x.m?" ("+x.m+")":"")+'">'+esc(x.t)+"</span>"}).join("")+(E.length>2?'<span class="ch mute">+'+(E.length-2)+" more</span>":"")+(S.notes[k]?"<i></i>":"")+"</button>"}
+ $("cal").innerHTML=h;renderDay()}
+ function renderDay(){$("dayLbl").textContent=new Date(sel+"T00:00").toLocaleDateString("en",{weekday:"long",month:"long",day:"numeric"});
+ var L=S.items.filter(function(x){return x.date===sel}).sort(function(a,b){return(a.time||"99").localeCompare(b.time||"99")});
+-$("itemList").innerHTML=L.length?L.map(function(x){return'<li class="'+(x.done?"done":"")+'">'+(x.type==="task"?'<input type="checkbox" data-id="'+x.id+'" '+(x.done?"checked":"")+' aria-label="Done">':"<span>🔔</span>")+'<span class="t">'+esc(x.text)+'</span><span class="tag">'+(x.time||x.type)+(x.type==="task"?" · "+XP[x.d]+" XP":"")+'</span><button class="x" data-del="'+x.id+'" aria-label="Delete">✕</button></li>'}).join(""):'<li class="mute">Nothing scheduled. Add a task or reminder above.</li>';
+-var T=S.subs.filter(function(x){return x.due===sel});if(T.length){if(!L.length)$("itemList").innerHTML="";$("itemList").insertAdjacentHTML("afterbegin",T.map(function(x){return'<li class="'+(x.st==="completed"?"done":"")+'"><span>📚</span><span class="t">'+esc(x.n)+'</span><span class="tag">'+cap(x.ty)+" due</span></li>"}).join(""))}
++$("itemList").innerHTML=L.length?L.map(function(x){return'<li class="k-'+x.type+(x.done?" done":"")+'">'+(x.type==="task"?'<input type="checkbox" data-id="'+x.id+'" '+(x.done?"checked":"")+' aria-label="Done">':x.type==="class"?"<span>🏫</span>":"<span>🔔</span>")+'<span class="t">'+esc(x.text)+'</span><span class="tag">'+(x.time||x.type)+(x.mode?" · "+(x.mode==="online"?"Online":"Face to face"):"")+(x.type==="task"?" · "+XP[x.d]+" XP":"")+'</span><button class="x" data-del="'+x.id+'" aria-label="Delete">✕</button></li>'}).join(""):'<li class="mute">Nothing scheduled. Add a task, reminder or class above.</li>';
++var T=S.subs.filter(function(x){return x.due===sel});if(T.length){if(!L.length)$("itemList").innerHTML="";$("itemList").insertAdjacentHTML("afterbegin",T.map(function(x){return'<li class="k-task'+(x.st==="completed"?" done":"")+'"><span>📚</span><span class="t">'+esc(x.n)+'</span><span class="tag">'+(TY[x.ty]||cap(x.ty))+" due</span></li>"}).join(""))}
+ $("note").value=S.notes[sel]||""}
+ $("cal").onclick=function(e){var k=e.target.closest("button");if(k&&k.dataset.k){sel=k.dataset.k;renderCal()}};
+ $("prevM").onclick=function(){vm--;if(vm<0){vm=11;vy--}renderCal()};$("nextM").onclick=function(){vm++;if(vm>11){vm=0;vy++}renderCal()};
+-$("itemForm").onsubmit=function(e){e.preventDefault();var v=ok("itTxt","Enter a task or reminder.");if(!v)return;var ty=$("itType").value;if(ty==="reminder"&&!$("itTime").value){$("itTime").setCustomValidity("Pick a time for the reminder.");$("itTime").reportValidity();return}S.items.push({id:uid(),date:sel,type:ty,text:v,time:$("itTime").value,d:$("itDiff").value,done:0,fired:0});$("itTxt").value="";save();renderCal()};
++$("itemForm").onsubmit=function(e){e.preventDefault();var v=ok("itTxt","Enter a task or reminder.");if(!v)return;var ty=$("itType").value;if(ty==="reminder"&&!$("itTime").value){$("itTime").setCustomValidity("Pick a time for the reminder.");$("itTime").reportValidity();return}S.items.push({id:uid(),date:sel,type:ty,text:v,time:$("itTime").value,d:"medium",mode:$("itMode").value,done:0,fired:0});$("itTxt").value="";save();renderCal()};
+ $("itemList").onclick=function(e){var id=e.target.dataset.id,del=e.target.dataset.del;
+ if(id){var t=S.items.find(function(x){return x.id===id});t.done=e.target.checked?1:0;t.dd=t.done?ds(new Date()):null;save();renderDay();checkLevel()}
+ if(del){S.items=S.items.filter(function(x){return x.id!==del});save();renderCal();checkLevel()}};
+diff --git a/sw.js b/sw.js
+index ee06597..54b4f09 100644
+--- a/sw.js
++++ b/sw.js
+@@ -1,5 +1,5 @@
+ /* Paw Focus service worker: lets the app work offline once installed. */
+-var CACHE="pawfocus-v4";
++var CACHE="pawfocus-v7";
+ var SHELL=["/","/index.html","/favicon.svg","/manifest.webmanifest","/icon-192.png","/icon-512.png","/icon-maskable-512.png","/apple-touch-icon.png"];
+ self.addEventListener("install",function(e){
+   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(SHELL)}).then(function(){return self.skipWaiting()}));
+-- 
+2.43.0
+
