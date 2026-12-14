@@ -1,24 +1,28 @@
-# Paw Focus (Netlify version)
+# Paw Focus
 
-A study timer, calendar and habit tracker with XP levels. One static page, no build step, no secrets.
-Your data stays in the visitor’s browser (local storage).
+A study timer, focus checklist, study tracker database, calendar and habit tracker with XP levels.
+One static site, no build step, no secrets. Data stays in the visitor's browser (local storage).
+Installable as an app (PWA) and works offline after the first visit.
 
-## Easiest: drag and drop (no Git needed)
-1. Unzip this folder.
-2. Go to https://app.netlify.com/drop and sign in.
-3. Drag the whole folder onto the page. Your site is live in seconds.
+## Deploy on Vercel (from GitHub)
+1. Push this folder to a GitHub repo, with `index.html` at the top level.
+2. In Vercel choose **Add New → Project**, import the repo.
+3. Leave **Framework Preset** as "Other". Build command and install command stay empty, output directory `.` (already set in `vercel.json`).
+4. Click **Deploy**. Every push to `main` redeploys automatically.
 
-## Or from GitHub
-1. Push this folder to a GitHub repo.
-2. In Netlify choose Add new site, then Import an existing project, and pick the repo.
-3. Leave the build command empty and set the publish directory to `.` (a dot). Deploy.
+## Deploy on Netlify
+Import the repo, leave the build command empty and set the publish directory to `.`. Headers come from `_headers`.
 
 ## After the first deploy
-Replace the placeholder address with your real one, in `index.html`, `robots.txt` and `sitemap.xml`:
+Your real address replaces the one inside `index.html`, `robots.txt` and `sitemap.xml`
+(canonical link, social preview image, sitemap). Currently they use `https://pawfocus.netlify.app`:
 
-    grep -rl YOUR-SITE . --include=*.html --include=*.xml --include=*.txt | xargs sed -i 's#https://YOUR-SITE.netlify.app#https://YOUR-REAL-ADDRESS#g'
-
-Then deploy again. Until you do, the social preview image and sitemap point to a placeholder.
+    grep -rl pawfocus.netlify.app . --include=*.html --include=*.xml --include=*.txt | xargs sed -i 's#https://pawfocus.netlify.app#https://YOUR-VERCEL-ADDRESS#g'
 
 ## Files
-`index.html` the app, `404.html` custom not-found page (Netlify serves it automatically), `_headers` security headers, `robots.txt`, `sitemap.xml`, `favicon.svg`, `og-image.png`.
+- `index.html` the whole app
+- `404.html` custom not-found page (served automatically by Vercel and Netlify)
+- `vercel.json` Vercel settings and security headers
+- `_headers` the same security headers for Netlify
+- `sw.js`, `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` install and offline support
+- `robots.txt`, `sitemap.xml`, `favicon.svg`, `og-image.png`
